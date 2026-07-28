@@ -61,7 +61,7 @@ class FacebookContentPolicy
 
         $cta = 'اكتب أي تعليق ليوصلك السعر والتفاصيل عالخاص.';
 
-        if (! Str::contains($caption, ['أي تعليق', 'اي تعليق'])) {
+        if (Str::contains($caption, ['أي تعليق', 'اي تعليق']) === false) {
             $caption = trim($caption)."\n\n{$cta}";
         }
 
@@ -73,7 +73,7 @@ class FacebookContentPolicy
         foreach ([$product->shortDescription, $product->description] as $description) {
             $description = trim((string) $description);
 
-            if ($description !== '' && ! $this->containsMissingSpecsPlaceholder($description)) {
+            if ($description !== '' && $this->containsMissingSpecsPlaceholder($description) === false) {
                 return $description;
             }
         }
@@ -110,7 +110,7 @@ class FacebookContentPolicy
 
     public function linkComment(ProductData $product): string
     {
-        if (! $this->settings->bool('features.link_comment', true) || $product->productUrl === null) {
+        if ($this->settings->bool('features.link_comment', true) === false || $product->productUrl === null) {
             return '';
         }
 
@@ -119,7 +119,7 @@ class FacebookContentPolicy
             config('facebook-automation.content.link_comment_template')
         ));
 
-        if (! str_contains($template, '{product_url}')) {
+        if (str_contains($template, '{product_url}') === false) {
             $template .= "\n\n{product_url}";
         }
 
@@ -137,7 +137,6 @@ class FacebookContentPolicy
             $text
         ) === 1;
     }
-
 
     private function removeProductMoneyValues(string $caption, ProductData $product): string
     {
@@ -199,15 +198,15 @@ class FacebookContentPolicy
             ], static fn (mixed $line): bool => $line !== null));
         }
 
-        if (! Str::contains($message, ['السعر:', 'السعر الحالي'])) {
+        if (Str::contains($message, ['السعر:', 'السعر الحالي']) === false) {
             $message .= "\n\n".$this->priceLine($product);
         }
 
-        if (! Str::contains($message, ['مواصفات ومزايا', 'المواصفات والمزايا'])) {
+        if (Str::contains($message, ['مواصفات ومزايا', 'المواصفات والمزايا']) === false) {
             $message .= "\n\nمواصفات ومزايا:\n{$details}";
         }
 
-        if ($product->productUrl && ! str_contains($message, $product->productUrl)) {
+        if ($product->productUrl && str_contains($message, $product->productUrl) === false) {
             $message .= "\n\nرابط المنتج: {$product->productUrl}";
         }
 
@@ -225,7 +224,7 @@ class FacebookContentPolicy
             );
         }
 
-        if (! str_contains($message, '{name}')) {
+        if (str_contains($message, '{name}') === false) {
             $message = '{name} '.$message;
         }
 

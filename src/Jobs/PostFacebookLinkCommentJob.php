@@ -44,7 +44,7 @@ class PostFacebookLinkCommentJob implements ShouldBeUnique, ShouldQueue
     {
         $post = FacebookPost::query()->find($this->facebookPostId);
 
-        if (! $post || ! $post->facebook_post_id || $post->facebook_link_comment_id) {
+        if ($post === null || blank($post->facebook_post_id) || filled($post->facebook_link_comment_id)) {
             return;
         }
 
@@ -53,6 +53,7 @@ class PostFacebookLinkCommentJob implements ShouldBeUnique, ShouldQueue
 
             if (($result['skipped'] ?? false) === true) {
                 $post->update(['link_comment_error' => null]);
+
                 return;
             }
 

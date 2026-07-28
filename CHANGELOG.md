@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-beta.3] - 2026-07-28
+
+- Fixed the final Laravel Pint style violations in the link-comment job and content policy.
+- Replaced ambiguous unary negations with explicit boolean comparisons without changing behaviour.
+
 ## [Unreleased]
 
 ## [0.1.0-beta.2] - 2026-07-28
