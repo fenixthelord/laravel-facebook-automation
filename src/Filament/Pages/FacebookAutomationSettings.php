@@ -18,6 +18,7 @@ use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 use UnitEnum;
 
 class FacebookAutomationSettings extends Page implements HasSchemas
@@ -25,9 +26,13 @@ class FacebookAutomationSettings extends Page implements HasSchemas
     use InteractsWithSchemas;
 
     protected static ?string $navigationLabel = 'Settings';
+
     protected static string|UnitEnum|null $navigationGroup = 'Facebook Automation';
+
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-cog-6-tooth';
+
     protected static ?int $navigationSort = 40;
+
     protected string $view = 'facebook-automation::filament.pages.settings';
 
     public ?array $data = [];
@@ -143,14 +148,14 @@ class FacebookAutomationSettings extends Page implements HasSchemas
 
         try {
             new DateTimeZone($timezone);
-        } catch (\Throwable) {
+        } catch (Throwable) {
             throw ValidationException::withMessages(['data.timezone' => 'Invalid timezone.']);
         }
 
         $publicReply = trim((string) $data['public_reply_template']);
 
         if (! str_contains($publicReply, '{name}')) {
-            $publicReply = '{name} ' . $publicReply;
+            $publicReply = '{name} '.$publicReply;
         }
 
         $linkComment = trim((string) $data['link_comment_template']);

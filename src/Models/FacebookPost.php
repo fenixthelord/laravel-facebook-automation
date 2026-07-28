@@ -10,14 +10,21 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 class FacebookPost extends Model
 {
     public const SOURCE_AUTOMATION = 'automation';
+
     public const SOURCE_MANUAL = 'manual';
 
     public const STATUS_PENDING_GENERATION = 'pending_generation';
+
     public const STATUS_GENERATING = 'generating';
+
     public const STATUS_DRAFT = 'draft';
+
     public const STATUS_GENERATED = 'generated';
+
     public const STATUS_PUBLISHING = 'publishing';
+
     public const STATUS_PUBLISHED = 'published';
+
     public const STATUS_FAILED = 'failed';
 
     protected $table = 'facebook_automation_posts';

@@ -8,9 +8,7 @@ use InvalidArgumentException;
 
 class FacebookReplyService
 {
-    public function __construct(private readonly FacebookGraphClient $graph)
-    {
-    }
+    public function __construct(private readonly FacebookGraphClient $graph) {}
 
     public function sendPrivateReply(string $commentId, string $message): array
     {
@@ -18,7 +16,7 @@ class FacebookReplyService
             throw new InvalidArgumentException('Facebook private reply must be shorter than 2000 characters.');
         }
 
-        $response = $this->graph->postJson($this->graph->pageId() . '/messages', [
+        $response = $this->graph->postJson($this->graph->pageId().'/messages', [
             'recipient' => ['comment_id' => $commentId],
             'message' => ['text' => Str::limit($message, 1900, '')],
         ]);

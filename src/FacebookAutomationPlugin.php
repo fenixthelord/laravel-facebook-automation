@@ -21,11 +21,11 @@ class FacebookAutomationPlugin implements Plugin
     {
         $panel
             ->discoverResources(
-                in: __DIR__ . '/Filament/Resources',
+                in: __DIR__.'/Filament/Resources',
                 for: 'Fenixthelord\\FacebookAutomation\\Filament\\Resources',
             )
             ->discoverPages(
-                in: __DIR__ . '/Filament/Pages',
+                in: __DIR__.'/Filament/Pages',
                 for: 'Fenixthelord\\FacebookAutomation\\Filament\\Pages',
             );
     }

@@ -30,11 +30,17 @@ use UnitEnum;
 class FacebookPostResource extends Resource
 {
     protected static ?string $model = FacebookPost::class;
+
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-megaphone';
+
     protected static string|UnitEnum|null $navigationGroup = 'Facebook Automation';
+
     protected static ?string $navigationLabel = 'Product Posts';
+
     protected static ?string $modelLabel = 'Facebook post';
+
     protected static ?string $pluralModelLabel = 'Facebook posts';
+
     protected static ?int $navigationSort = 10;
 
     public static function form(Schema $schema): Schema

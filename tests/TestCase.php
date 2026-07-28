@@ -26,7 +26,7 @@ abstract class TestCase extends Orchestra
 
     protected function defineDatabaseMigrations(): void
     {
-        $migration = include __DIR__ . '/../database/migrations/create_facebook_automation_tables.php.stub';
+        $migration = include __DIR__.'/../database/migrations/create_facebook_automation_tables.php.stub';
         $migration->up();
     }
 }

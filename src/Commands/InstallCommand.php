@@ -42,14 +42,14 @@ class InstallCommand extends Command
         $this->line('Add the Meta and optional OpenAI keys shown in README.md, then run:');
         $this->line('  php artisan migrate');
         $this->line('  php artisan facebook-automation:doctor --facebook');
-        $this->line('  php artisan queue:work --queue=' . config('facebook-automation.queue.name', 'facebook') . ',default');
+        $this->line('  php artisan queue:work --queue='.config('facebook-automation.queue.name', 'facebook').',default');
 
         return self::SUCCESS;
     }
 
     private function publishProviderStarter(): void
     {
-        $source = dirname(__DIR__, 2) . '/stubs/CustomProductProvider.php.stub';
+        $source = dirname(__DIR__, 2).'/stubs/CustomProductProvider.php.stub';
         $destination = app_path('Facebook/CustomProductProvider.php');
 
         if (File::exists($destination)) {

@@ -23,7 +23,7 @@ class ContentPolicyTest extends TestCase
         );
 
         $policy = app(FacebookContentPolicy::class);
-        $caption = $policy->sanitizePublicCaption(<<<TXT
+        $caption = $policy->sanitizePublicCaption(<<<'TXT'
 LIVARNO Stair Mats
 
 لا توجد مواصفات إضافية مسجلة لهذا المنتج.

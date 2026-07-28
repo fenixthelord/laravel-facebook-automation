@@ -15,9 +15,13 @@ use UnitEnum;
 class FacebookCommentReplyResource extends Resource
 {
     protected static ?string $model = FacebookCommentReply::class;
+
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-inbox-stack';
+
     protected static string|UnitEnum|null $navigationGroup = 'Facebook Automation';
+
     protected static ?string $navigationLabel = 'Reply Log';
+
     protected static ?int $navigationSort = 30;
 
     public static function form(Schema $schema): Schema

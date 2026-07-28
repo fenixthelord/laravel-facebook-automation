@@ -35,17 +35,17 @@ class DoctorCommand extends Command
             $candidate = $products->select();
             $rows[] = ['Product provider', $candidate ? "ok: {$candidate->name}" : 'no eligible product'];
         } catch (Throwable $e) {
-            $rows[] = ['Product provider', 'error: ' . $e->getMessage()];
+            $rows[] = ['Product provider', 'error: '.$e->getMessage()];
         }
 
         if ((bool) $this->option('facebook')) {
             try {
                 $response = $graph->get('me', ['fields' => 'id,name']);
                 $rows[] = ['Meta token test', $response->successful()
-                    ? 'ok: ' . (string) $response->json('name')
-                    : 'failed: HTTP ' . $response->status() . ' ' . $response->body()];
+                    ? 'ok: '.(string) $response->json('name')
+                    : 'failed: HTTP '.$response->status().' '.$response->body()];
             } catch (Throwable $e) {
-                $rows[] = ['Meta token test', 'error: ' . $e->getMessage()];
+                $rows[] = ['Meta token test', 'error: '.$e->getMessage()];
             }
         }
 

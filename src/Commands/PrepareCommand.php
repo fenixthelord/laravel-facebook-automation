@@ -27,6 +27,7 @@ class PrepareCommand extends Command
 
             if (! $post) {
                 $this->line('No Facebook automation post is due.');
+
                 return self::SUCCESS;
             }
 

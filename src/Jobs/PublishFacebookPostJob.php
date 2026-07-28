@@ -15,13 +15,16 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Throwable;
 
-class PublishFacebookPostJob implements ShouldQueue, ShouldBeUnique
+class PublishFacebookPostJob implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 3;
+
     public int $timeout = 180;
+
     public array $backoff = [30, 120, 300];
+
     public int $uniqueFor = 600;
 
     public function __construct(public readonly int $facebookPostId)
@@ -114,7 +117,7 @@ class PublishFacebookPostJob implements ShouldQueue, ShouldBeUnique
 
         $autoReply = FacebookAutoReply::query()->firstOrNew(['post_id' => $post->facebook_post_id]);
         $autoReply->fill([
-            'name' => 'Auto reply: ' . $post->subjectLabel(),
+            'name' => 'Auto reply: '.$post->subjectLabel(),
             'post_id' => $post->facebook_post_id,
             'keywords' => ['*'],
             'private_message' => (string) $post->private_reply_message,

@@ -17,9 +17,7 @@ use Throwable;
 
 class DefaultProductProvider implements ProductProvider
 {
-    public function __construct(private readonly SettingsRepository $settings)
-    {
-    }
+    public function __construct(private readonly SettingsRepository $settings) {}
 
     public function find(string|int $id): ?ProductData
     {
@@ -228,7 +226,7 @@ class DefaultProductProvider implements ProductProvider
         }
 
         $method = Str::camel((string) $scope);
-        $scopeMethod = 'scope' . Str::studly($method);
+        $scopeMethod = 'scope'.Str::studly($method);
 
         if (! method_exists($query->getModel(), $scopeMethod)) {
             return false;

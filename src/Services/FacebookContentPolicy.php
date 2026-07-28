@@ -7,9 +7,7 @@ use Illuminate\Support\Str;
 
 class FacebookContentPolicy
 {
-    public function __construct(private readonly SettingsRepository $settings)
-    {
-    }
+    public function __construct(private readonly SettingsRepository $settings) {}
 
     public function normalize(
         string $caption,
@@ -64,7 +62,7 @@ class FacebookContentPolicy
         $cta = 'اكتب أي تعليق ليوصلك السعر والتفاصيل عالخاص.';
 
         if (! Str::contains($caption, ['أي تعليق', 'اي تعليق'])) {
-            $caption = trim($caption) . "\n\n{$cta}";
+            $caption = trim($caption)."\n\n{$cta}";
         }
 
         return trim($caption);
@@ -202,7 +200,7 @@ class FacebookContentPolicy
         }
 
         if (! Str::contains($message, ['السعر:', 'السعر الحالي'])) {
-            $message .= "\n\n" . $this->priceLine($product);
+            $message .= "\n\n".$this->priceLine($product);
         }
 
         if (! Str::contains($message, ['مواصفات ومزايا', 'المواصفات والمزايا'])) {
@@ -228,7 +226,7 @@ class FacebookContentPolicy
         }
 
         if (! str_contains($message, '{name}')) {
-            $message = '{name} ' . $message;
+            $message = '{name} '.$message;
         }
 
         return Str::limit(trim($message), 950, '');

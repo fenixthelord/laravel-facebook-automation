@@ -64,6 +64,6 @@ class FacebookGraphClient
     {
         $version = trim((string) config('facebook-automation.graph.version', 'v25.0'));
 
-        return 'https://graph.facebook.com/' . $version . '/' . ltrim($path, '/');
+        return 'https://graph.facebook.com/'.$version.'/'.ltrim($path, '/');
     }
 }

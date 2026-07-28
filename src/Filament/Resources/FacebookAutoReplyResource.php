@@ -22,9 +22,13 @@ use UnitEnum;
 class FacebookAutoReplyResource extends Resource
 {
     protected static ?string $model = FacebookAutoReply::class;
+
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-chat-bubble-left-right';
+
     protected static string|UnitEnum|null $navigationGroup = 'Facebook Automation';
+
     protected static ?string $navigationLabel = 'Auto Replies';
+
     protected static ?int $navigationSort = 20;
 
     public static function form(Schema $schema): Schema

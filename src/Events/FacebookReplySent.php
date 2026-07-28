@@ -6,7 +6,5 @@ use Fenixthelord\FacebookAutomation\Models\FacebookCommentReply;
 
 final readonly class FacebookReplySent
 {
-    public function __construct(public FacebookCommentReply $reply)
-    {
-    }
+    public function __construct(public FacebookCommentReply $reply) {}
 }

@@ -14,8 +14,7 @@ class FacebookContentGenerator
     public function __construct(
         private readonly SettingsRepository $settings,
         private readonly FacebookContentPolicy $policy,
-    ) {
-    }
+    ) {}
 
     public function generate(ProductData $product): array
     {

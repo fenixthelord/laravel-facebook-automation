@@ -12,8 +12,7 @@ final readonly class MediaAsset
         public ?string $mimeType = null,
         public bool $primary = false,
         public int $sort = 0,
-    ) {
-    }
+    ) {}
 
     public function toArray(): array
     {

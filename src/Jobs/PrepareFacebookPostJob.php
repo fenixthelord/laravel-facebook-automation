@@ -3,6 +3,7 @@
 namespace Fenixthelord\FacebookAutomation\Jobs;
 
 use Fenixthelord\FacebookAutomation\Contracts\ProductProvider;
+use Fenixthelord\FacebookAutomation\Data\ProductData;
 use Fenixthelord\FacebookAutomation\Events\FacebookPostPrepared;
 use Fenixthelord\FacebookAutomation\Models\FacebookPost;
 use Fenixthelord\FacebookAutomation\Services\FacebookContentGenerator;
@@ -14,13 +15,16 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Throwable;
 
-class PrepareFacebookPostJob implements ShouldQueue, ShouldBeUnique
+class PrepareFacebookPostJob implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 3;
+
     public int $timeout = 120;
+
     public array $backoff = [10, 30, 90];
+
     public int $uniqueFor = 300;
 
     public function __construct(public readonly int $facebookPostId)
@@ -56,7 +60,7 @@ class PrepareFacebookPostJob implements ShouldQueue, ShouldBeUnique
                 return;
             }
 
-            $product = \Fenixthelord\FacebookAutomation\Data\ProductData::fromSnapshot($snapshot);
+            $product = ProductData::fromSnapshot($snapshot);
         }
 
         $post->update([

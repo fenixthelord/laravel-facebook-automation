@@ -17,8 +17,7 @@ class FacebookPublisher
         private readonly FacebookGraphClient $graph,
         private readonly FacebookContentPolicy $policy,
         private readonly SettingsRepository $settings,
-    ) {
-    }
+    ) {}
 
     public function publish(FacebookPost $post): array
     {
@@ -183,7 +182,7 @@ class FacebookPublisher
 
                     return $this->graph->request()
                         ->attach('source', $stream, basename($image->path), ['Content-Type' => $mime])
-                        ->post($this->graph->url($this->graph->pageId() . '/photos'), [
+                        ->post($this->graph->url($this->graph->pageId().'/photos'), [
                             'published' => 'false',
                             'access_token' => $this->graph->pageAccessToken(),
                         ]);
@@ -194,7 +193,7 @@ class FacebookPublisher
         }
 
         if ($image->url && filter_var($image->url, FILTER_VALIDATE_URL)) {
-            return $this->graph->postForm($this->graph->pageId() . '/photos', [
+            return $this->graph->postForm($this->graph->pageId().'/photos', [
                 'url' => $image->url,
                 'published' => 'false',
             ]);
@@ -211,7 +210,7 @@ class FacebookPublisher
             $payload["attached_media[{$index}]"] = json_encode(['media_fbid' => $photoId], JSON_UNESCAPED_SLASHES);
         }
 
-        $response = $this->graph->postForm($this->graph->pageId() . '/feed', $payload);
+        $response = $this->graph->postForm($this->graph->pageId().'/feed', $payload);
 
         if ($response->failed()) {
             throw new RequestException($response);
@@ -222,7 +221,7 @@ class FacebookPublisher
 
     private function publishTextFeed(string $message): array
     {
-        $response = $this->graph->postForm($this->graph->pageId() . '/feed', ['message' => $message]);
+        $response = $this->graph->postForm($this->graph->pageId().'/feed', ['message' => $message]);
 
         if ($response->failed()) {
             throw new RequestException($response);

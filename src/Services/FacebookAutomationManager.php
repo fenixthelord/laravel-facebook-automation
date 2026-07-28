@@ -18,8 +18,7 @@ class FacebookAutomationManager
     public function __construct(
         private readonly ProductProvider $products,
         private readonly SettingsRepository $settings,
-    ) {
-    }
+    ) {}
 
     public function dispatchDueAutomation(
         bool $force = false,
@@ -141,7 +140,7 @@ class FacebookAutomationManager
             foreach ($times as $time) {
                 $slotLocal = CarbonImmutable::createFromFormat(
                     '!Y-m-d H:i',
-                    $candidateDate->format('Y-m-d') . ' ' . $time,
+                    $candidateDate->format('Y-m-d').' '.$time,
                     $timezone,
                 );
 

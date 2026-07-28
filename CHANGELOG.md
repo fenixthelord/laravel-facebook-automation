@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.0-beta.2] - 2026-07-28
+
+- Fixed all Laravel Pint issues reported by the CI style job.
+- Normalized concatenation spacing, imports, interface ordering, class attribute separation, empty bodies, and nowdoc usage.
+- No runtime behaviour changes.
+
 ## [0.1.0-beta.1] - 2026-07-28
 
 - Initial public beta.

@@ -7,6 +7,7 @@ use Fenixthelord\FacebookAutomation\Commands\InstallCommand;
 use Fenixthelord\FacebookAutomation\Commands\PrepareCommand;
 use Fenixthelord\FacebookAutomation\Commands\PublishDueCommand;
 use Fenixthelord\FacebookAutomation\Contracts\ProductProvider;
+use Fenixthelord\FacebookAutomation\Services\DefaultProductProvider;
 use Fenixthelord\FacebookAutomation\Services\FacebookAutomationManager;
 use Fenixthelord\FacebookAutomation\Services\SettingsRepository;
 use Filament\Panel;
@@ -40,7 +41,7 @@ class FacebookAutomationServiceProvider extends PackageServiceProvider
     {
         $providerClass = (string) config(
             'facebook-automation.products.provider',
-            \Fenixthelord\FacebookAutomation\Services\DefaultProductProvider::class,
+            DefaultProductProvider::class,
         );
 
         $this->app->bind(ProductProvider::class, $providerClass);

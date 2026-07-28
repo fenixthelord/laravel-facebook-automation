@@ -23,8 +23,7 @@ final readonly class ProductData
         public ?string $productUrl = null,
         public array $images = [],
         public array $extra = [],
-    ) {
-    }
+    ) {}
 
     public function snapshot(): array
     {

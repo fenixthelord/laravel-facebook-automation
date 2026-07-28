@@ -14,8 +14,7 @@ class FacebookCommentProcessor
     public function __construct(
         private readonly FacebookReplyService $replyService,
         private readonly SettingsRepository $settings,
-    ) {
-    }
+    ) {}
 
     public function process(string $pageId, array $value): void
     {
