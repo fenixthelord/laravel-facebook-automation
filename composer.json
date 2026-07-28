@@ -1,0 +1,78 @@
+{
+    "$schema": "https://getcomposer.org/schema.json",
+    "name": "fenixthelord/laravel-facebook-automation",
+    "description": "Automated Facebook Page product publishing, first-comment links, private replies, webhooks, AI copywriting, queues, scheduling, and a Filament 5 control panel for Laravel.",
+    "keywords": [
+        "laravel",
+        "filament",
+        "facebook",
+        "meta",
+        "automation",
+        "social-media",
+        "messenger",
+        "webhook",
+        "openai",
+        "ecommerce"
+    ],
+    "homepage": "https://github.com/fenixthelord/laravel-facebook-automation",
+    "license": "MIT",
+    "type": "library",
+    "authors": [
+        {
+            "name": "Muhammad",
+            "homepage": "https://github.com/fenixthelord",
+            "role": "Developer"
+        }
+    ],
+    "require": {
+        "php": "^8.3",
+        "ext-json": "*",
+        "ext-fileinfo": "*",
+        "ext-mbstring": "*",
+        "filament/filament": "^5.0",
+        "laravel/framework": "^12.0|^13.0",
+        "spatie/laravel-package-tools": "^1.16.1"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.27",
+        "mockery/mockery": "^1.6",
+        "orchestra/testbench": "^10.0|^11.0",
+        "phpunit/phpunit": "^11.5|^12.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Fenixthelord\\FacebookAutomation\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Fenixthelord\\FacebookAutomation\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Fenixthelord\\FacebookAutomation\\FacebookAutomationServiceProvider"
+            ],
+            "aliases": {
+                "FacebookAutomation": "Fenixthelord\\FacebookAutomation\\Facades\\FacebookAutomation"
+            }
+        }
+    },
+    "scripts": {
+        "test": "vendor/bin/phpunit",
+        "format": "vendor/bin/pint",
+        "check": [
+            "@format --test",
+            "@test"
+        ]
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

@@ -1,0 +1,103 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('facebook_automation_settings', function (Blueprint $table): void {
+            $table->id();
+            $table->string('key')->unique();
+            $table->longText('value')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('facebook_automation_auto_replies', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->string('post_id')->nullable()->index();
+            $table->json('keywords')->nullable();
+            $table->longText('private_message');
+            $table->text('public_message')->nullable();
+            $table->boolean('is_active')->default(true)->index();
+            $table->unsignedInteger('priority')->default(0)->index();
+            $table->unsignedInteger('sent_count')->default(0);
+            $table->timestamp('last_sent_at')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('facebook_automation_posts', function (Blueprint $table): void {
+            $table->id();
+            $table->string('subject_type')->index();
+            $table->string('subject_id')->index();
+            $table->foreignId('facebook_auto_reply_id')
+                ->nullable()
+                ->constrained('facebook_automation_auto_replies')
+                ->nullOnDelete();
+            $table->string('source')->default('automation')->index();
+            $table->string('status')->default('pending_generation')->index();
+            $table->string('automation_key')->nullable()->unique();
+            $table->boolean('auto_publish')->default(false)->index();
+            $table->longText('caption')->nullable();
+            $table->text('link_comment_message')->nullable();
+            $table->text('public_reply_message')->nullable();
+            $table->longText('private_reply_message')->nullable();
+            $table->json('keywords')->nullable();
+            $table->json('product_snapshot')->nullable();
+            $table->string('generation_provider')->nullable();
+            $table->string('generation_model')->nullable();
+            $table->string('generation_response_id')->nullable();
+            $table->json('generation_meta')->nullable();
+            $table->string('facebook_post_id')->nullable()->unique();
+            $table->text('facebook_permalink_url')->nullable();
+            $table->string('facebook_link_comment_id')->nullable()->unique();
+            $table->json('meta_response')->nullable();
+            $table->json('link_comment_meta')->nullable();
+            $table->unsignedSmallInteger('publish_attempts')->default(0);
+            $table->text('error_message')->nullable();
+            $table->text('link_comment_error')->nullable();
+            $table->timestamp('scheduled_for')->nullable()->index();
+            $table->timestamp('generated_at')->nullable();
+            $table->timestamp('published_at')->nullable()->index();
+            $table->timestamp('link_comment_posted_at')->nullable()->index();
+            $table->timestamps();
+
+            $table->index(['subject_type', 'subject_id', 'published_at'], 'fb_auto_subject_published_idx');
+            $table->index(['status', 'auto_publish', 'scheduled_for'], 'fb_auto_publish_due_idx');
+        });
+
+        Schema::create('facebook_automation_comment_replies', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('facebook_auto_reply_id')
+                ->nullable()
+                ->constrained('facebook_automation_auto_replies')
+                ->nullOnDelete();
+            $table->string('page_id')->nullable()->index();
+            $table->string('post_id')->nullable()->index();
+            $table->string('comment_id')->unique();
+            $table->string('sender_id')->nullable()->index();
+            $table->string('sender_name')->nullable();
+            $table->text('comment_message')->nullable();
+            $table->longText('private_reply_message')->nullable();
+            $table->text('public_reply_message')->nullable();
+            $table->string('status')->default('pending')->index();
+            $table->json('meta_response')->nullable();
+            $table->text('error_message')->nullable();
+            $table->timestamp('private_sent_at')->nullable();
+            $table->timestamp('public_sent_at')->nullable();
+            $table->timestamp('sent_at')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('facebook_automation_comment_replies');
+        Schema::dropIfExists('facebook_automation_posts');
+        Schema::dropIfExists('facebook_automation_auto_replies');
+        Schema::dropIfExists('facebook_automation_settings');
+    }
+};

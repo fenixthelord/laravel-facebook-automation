@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Facebook;
+
+use Fenixthelord\FacebookAutomation\Contracts\ProductProvider;
+use Fenixthelord\FacebookAutomation\Data\MediaAsset;
+use Fenixthelord\FacebookAutomation\Data\ProductData;
+
+class CustomProductProvider implements ProductProvider
+{
+    public function find(string|int $id): ?ProductData
+    {
+        $product = \App\Models\Product::query()->with('images')->find($id);
+
+        return $product ? $this->map($product) : null;
+    }
+
+    public function select(?string $forcedId = null): ?ProductData
+    {
+        if ($forcedId !== null) {
+            return $this->find($forcedId);
+        }
+
+        $product = \App\Models\Product::query()
+            ->where('is_active', true)
+            ->where('quantity', '>', 0)
+            ->with('images')
+            ->oldest('id')
+            ->first();
+
+        return $product ? $this->map($product) : null;
+    }
+
+    private function map($product): ProductData
+    {
+        return new ProductData(
+            subjectType: $product->getMorphClass(),
+            subjectId: (string) $product->getKey(),
+            name: $product->name,
+            sku: $product->sku,
+            description: $product->description,
+            price: (string) $product->price,
+            currency: '$',
+            quantity: $product->quantity,
+            productUrl: route('products.show', $product),
+            images: $product->images->map(fn ($image) => new MediaAsset(
+                id: (string) $image->getKey(),
+                path: $image->path,
+                url: $image->url,
+                disk: 'public',
+            ))->all(),
+        );
+    }
+}

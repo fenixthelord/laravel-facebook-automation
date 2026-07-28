@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+## [Unreleased]
+
+## [0.1.0-beta.1] - 2026-07-28
+
+- Initial public beta.
+- Automated product post preparation and scheduled publishing.
+- Safe OpenAI copy generation with a deterministic template fallback.
+- Public-caption policy that removes prices, URLs, and empty-spec placeholders.
+- Product link in the first Page comment.
+- Private Messenger reply and optional public comment reply.
+- Signed Meta webhook endpoint.
+- Queue jobs with uniqueness, retries, and duplicate-post protection.
+- Filament 5 settings, posts, auto-replies, and reply logs.
+- Generic configurable product provider plus a custom contract for advanced projects.
