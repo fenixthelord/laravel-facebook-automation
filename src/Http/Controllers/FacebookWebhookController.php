@@ -1,17 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Fenixthelord\FacebookAutomation\Http\Controllers;
 
 use Fenixthelord\FacebookAutomation\Jobs\ProcessFacebookCommentJob;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
-class FacebookWebhookController extends Controller
+class FacebookWebhookController
 {
-    public function handle(Request $request): Response|JsonResponse
+    public function __invoke(Request $request): Response
     {
         if ($request->isMethod('get')) {
             return $this->verifyWebhook($request);
@@ -40,7 +41,7 @@ class FacebookWebhookController extends Controller
                 $value = is_array($change['value'] ?? null) ? $change['value'] : [];
 
                 if (($value['item'] ?? null) === 'comment' && ($value['verb'] ?? null) === 'add') {
-                    ProcessFacebookCommentJob::dispatch($pageId, $value);
+                    $this->dispatchCommentJob($pageId, $value);
                 }
             }
         }
@@ -74,5 +75,25 @@ class FacebookWebhookController extends Controller
         $expected = 'sha256='.hash_hmac('sha256', $request->getContent(), $secret);
 
         return hash_equals($expected, $signature);
+    }
+
+    private function dispatchCommentJob(string $pageId, array $value): void
+    {
+        $commentId = $value['comment_id'] ?? ($value['from']['id'] ?? '').'_'.($value['created_time'] ?? '');
+        $postId = $value['post_id'] ?? '';
+        $idempotencyKey = "fb_webhook:{$pageId}:{$postId}:{$commentId}";
+
+        if (Cache::has($idempotencyKey)) {
+            Log::info('Webhook duplicate skipped', [
+                'page_id' => $pageId,
+                'comment_id' => $commentId,
+            ]);
+
+            return;
+        }
+
+        Cache::put($idempotencyKey, true, now()->addMinutes(5));
+
+        ProcessFacebookCommentJob::dispatch($pageId, $value);
     }
 }

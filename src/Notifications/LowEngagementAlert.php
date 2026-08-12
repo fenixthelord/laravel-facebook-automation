@@ -1,11 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Fenixthelord\FacebookAutomation\Notifications;
 
 use Fenixthelord\FacebookAutomation\Models\FacebookAnalyticsPage;
 use Illuminate\Bus\Queueable;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
-use Filament\Notifications\Notification as FilamentNotification;
 
 class LowEngagementAlert extends Notification
 {
@@ -18,27 +20,21 @@ class LowEngagementAlert extends Notification
 
     public function via(object $notifiable): array
     {
-        return ['database', 'mail'];
+        return ['mail'];
     }
 
-    public function toDatabase(object $notifiable): array
+    public function toMail(object $notifiable): MailMessage
     {
-        $messages = collect($this->alerts)->pluck('message')->implode("\n");
-        return FilamentNotification::make()
-            ->title("⚠️ Alert: {$this->page->name}")
-            ->body($messages)
-            ->danger()
-            ->actions([\Filament\Notifications\Actions\Action::make('view')->label('View Dashboard')->url('/admin/facebook-analytics')])
-            ->getDatabaseMessage();
-    }
-
-    public function toMail(object $notifiable): \Illuminate\Notifications\Messages\MailMessage
-    {
-        $mail = (new \Illuminate\Notifications\Messages\MailMessage)
+        $mail = (new MailMessage)
             ->subject("Facebook Analytics Alert: {$this->page->name}")
-            ->greeting("Hello!")
+            ->greeting('Hello!')
             ->line("We've detected performance issues on your Facebook page: **{$this->page->name}**");
-        foreach ($this->alerts as $alert) $mail->line("- {$alert['message']}");
-        return $mail->action('View Dashboard', url('/admin/facebook-analytics'))->line('Please review your content strategy.');
+
+        foreach ($this->alerts as $alert) {
+            $mail->line("- {$alert['message']}");
+        }
+
+        return $mail
+            ->line('Please review your content strategy.');
     }
 }

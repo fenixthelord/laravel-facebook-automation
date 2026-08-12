@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Fenixthelord\FacebookAutomation\Services;
 
 use Carbon\Carbon;
@@ -8,16 +10,6 @@ use Fenixthelord\FacebookAutomation\Models\FacebookAnalyticsPage;
 use Fenixthelord\FacebookAutomation\Models\FacebookAnalyticsPost;
 use Illuminate\Support\Facades\Log;
 
-/**
- * Aggregates and syncs Facebook analytics data.
- *
- * FIXED:
- * - Correct metric mapping (reach vs impressions)
- * - page_new_likes documented as follower proxy
- * - posts_published counted from actual posts
- * - Safe division with zero checks
- * - Proper date handling
- */
 class AnalyticsAggregator
 {
     public function __construct(
@@ -47,13 +39,8 @@ class AnalyticsAggregator
 
         foreach ($posts as $postData) {
             $insights = collect($postData['insights']['data'] ?? [])->keyBy('name');
-            $reactions = $postData['reactions']['summary']['total_count'] ?? 0;
-
-            // Extract individual reaction types if available
-            $reactionBreakdown = collect($postData['reactions']['data'] ?? [])
-                ->groupBy('type')
-                ->map(fn ($group) => $group->count())
-                ->toArray();
+            $reactionsTotal = $postData['reactions']['summary']['total_count'] ?? 0;
+            $likesTotal = $postData['likes']['summary']['total_count'] ?? 0;
 
             FacebookAnalyticsPost::updateOrCreate(
                 ['post_id' => $postData['id']],
@@ -63,25 +50,29 @@ class AnalyticsAggregator
                     'published_at' => $postData['created_time'] ?? null,
                     'synced_at' => now(),
 
-                    // Reactions
-                    'likes_count' => $reactionBreakdown['LIKE'] ?? ($postData['likes']['summary']['total_count'] ?? 0),
-                    'love_count' => $reactionBreakdown['LOVE'] ?? 0,
-                    'wow_count' => $reactionBreakdown['WOW'] ?? 0,
-                    'haha_count' => $reactionBreakdown['HAHA'] ?? 0,
-                    'sad_count' => $reactionBreakdown['SAD'] ?? 0,
-                    'angry_count' => $reactionBreakdown['ANGRY'] ?? 0,
+                    'likes_count' => $likesTotal,
+                    'love_count' => 0,
+                    'wow_count' => 0,
+                    'haha_count' => 0,
+                    'sad_count' => 0,
+                    'angry_count' => 0,
 
                     'comments_count' => $postData['comments']['summary']['total_count'] ?? 0,
                     'shares_count' => $postData['shares']['count'] ?? 0,
 
-                    // FIXED: Separate reach and impressions
-                    'reach_count' => $insights->get('post_reach')['values'][0]['value']
+                    'reach_count' => (int) (
+                        $insights->get('post_reach')['values'][0]['value']
                         ?? $insights->get('post_impressions_unique')['values'][0]['value']
-                        ?? 0,
-                    'impressions_count' => $insights->get('post_impressions')['values'][0]['value'] ?? 0,
-                    'clicks_count' => $insights->get('post_clicks')['values'][0]['value'] ?? 0,
+                        ?? 0
+                    ),
+                    'impressions_count' => (int) (
+                        $insights->get('post_impressions')['values'][0]['value'] ?? 0
+                    ),
+                    'clicks_count' => (int) (
+                        $insights->get('post_clicks')['values'][0]['value'] ?? 0
+                    ),
 
-                    'raw_data' => $postData,
+                    'raw_data' => $this->sanitizeRawData($postData),
                 ]
             );
         }
@@ -101,7 +92,14 @@ class AnalyticsAggregator
             $until
         );
 
-        // Count posts published per date for posts_published field
+        if (empty($insights)) {
+            Log::warning('Analytics sync: empty insights response, skipping insight sync', [
+                'page_id' => $page->page_id,
+            ]);
+
+            return;
+        }
+
         $postsByDate = $page->posts()
             ->whereNotNull('published_at')
             ->where('published_at', '>=', Carbon::now()->subDays($days))
@@ -122,37 +120,23 @@ class AnalyticsAggregator
                 ]);
 
                 match ($metricName) {
-                    // FIXED: page_new_likes is a proxy for new followers
                     'page_new_likes' => $record->new_followers = (int) ($value['value'] ?? 0),
-
-                    // FIXED: Separate reach and impressions
                     'page_impressions_unique' => $record->total_reach = (int) ($value['value'] ?? 0),
                     'page_impressions' => $record->total_impressions = (int) ($value['value'] ?? 0),
-
-                    // FIXED: Use page_post_engagements for engagement
                     'page_post_engagements' => $record->total_engagement = (int) ($value['value'] ?? 0),
-
                     'page_messages_received' => $record->messages_received = (int) ($value['value'] ?? 0),
                     'page_messages_replied' => $record->messages_replied = (int) ($value['value'] ?? 0),
                     'page_response_rate' => $record->response_rate = (float) ($value['value'] ?? 0),
-                    // FIXED: Convert seconds to minutes
                     'page_response_time' => $record->avg_response_time = round((($value['value'] ?? 0) / 60), 2),
                     default => null,
                 };
 
-                // Set posts_published from actual post count
                 $record->posts_published = $postsByDate[$date] ?? 0;
-
                 $record->save();
             }
         }
     }
 
-    /**
-     * Get dashboard statistics for a page.
-     *
-     * @return array<string, mixed>
-     */
     public function getDashboardStats(FacebookAnalyticsPage $page, int $days = 30): array
     {
         $since = Carbon::now()->subDays($days);
@@ -166,15 +150,23 @@ class AnalyticsAggregator
             ->where('date', '>=', $sinceDate)
             ->get();
 
-        // FIXED: Calculate engagement rate from actual posts, not response_rate
-        $engagementRates = $posts->map(fn ($post) => $post->engagementRate())->filter(fn ($rate) => $rate > 0);
+        $totalReach = $posts->sum('reach_count');
+        $totalEngagements = $posts->sum(fn ($p) => $p->totalReactions() + $p->comments_count + $p->shares_count);
+        $weightedEngagementRate = $totalReach > 0
+            ? round(($totalEngagements / $totalReach) * 100, 2)
+            : 0.0;
+
+        $topPosts = $posts
+            ->sortByDesc(fn (FacebookAnalyticsPost $post) => $post->engagementRate())
+            ->take(5)
+            ->values();
 
         return [
             'total_posts' => $posts->count(),
             'total_reach' => $insights->sum('total_reach'),
             'total_impressions' => $insights->sum('total_impressions'),
             'total_engagement' => $insights->sum('total_engagement'),
-            'avg_engagement_rate' => $engagementRates->isNotEmpty() ? round($engagementRates->avg(), 2) : 0.0,
+            'avg_engagement_rate' => $weightedEngagementRate,
             'total_likes' => $posts->sum('likes_count'),
             'total_comments' => $posts->sum('comments_count'),
             'total_shares' => $posts->sum('shares_count'),
@@ -182,8 +174,15 @@ class AnalyticsAggregator
             'response_rate' => round($insights->avg('response_rate') ?? 0, 2),
             'avg_response_time' => round($insights->avg('avg_response_time') ?? 0, 2),
             'followers_growth' => $insights->sum('new_followers'),
-            'top_posts' => $posts->sortByDesc('engagementRate')->take(5)->values(),
+            'top_posts' => $topPosts,
             'daily_insights' => $insights->sortBy('date')->values(),
         ];
+    }
+
+    protected function sanitizeRawData(array $data): array
+    {
+        unset($data['access_token']);
+
+        return $data;
     }
 }

@@ -152,18 +152,28 @@ return [
         'prefix' => env('FACEBOOK_AUTOMATION_ROUTE_PREFIX', 'facebook-automation'),
         'middleware' => [],
     ],
+    
     'analytics' => [
-            'exports' => [
-                'enabled' => true,
-                'disk' => 'local',
-                'path' => 'exports/facebook-automation',
-            ],
-            'alerts' => [
-                'enabled' => true,
-                'engagement_rate_threshold' => 2.0,
-                'reach_drop_threshold' => 30,
-                'notify_email' => env('FACEBOOK_AUTOMATION_ALERT_EMAIL'),
-                'notify_slack_webhook' => env('FACEBOOK_AUTOMATION_SLACK_WEBHOOK'),
-            ],
+        'enabled' => env('FACEBOOK_AUTOMATION_ANALYTICS_ENABLED', true),
+
+        'sync' => [
+            'posts_limit' => (int) env('FACEBOOK_AUTOMATION_ANALYTICS_POSTS_LIMIT', 50),
+            'insights_days' => (int) env('FACEBOOK_AUTOMATION_ANALYTICS_INSIGHTS_DAYS', 30),
+            'schedule' => env('FACEBOOK_AUTOMATION_ANALYTICS_SCHEDULE', '0 2 * * *'),
+        ],
+
+        'exports' => [
+            'enabled' => env('FACEBOOK_AUTOMATION_EXPORTS_ENABLED', true),
+            'disk' => env('FACEBOOK_AUTOMATION_EXPORTS_DISK', 'local'),
+            'path' => env('FACEBOOK_AUTOMATION_EXPORTS_PATH', 'exports/facebook-automation'),
+        ],
+
+        'alerts' => [
+            'enabled' => env('FACEBOOK_AUTOMATION_ALERTS_ENABLED', true),
+            'engagement_rate_threshold' => (float) env('FACEBOOK_AUTOMATION_ENGAGEMENT_THRESHOLD', 2.0),
+            'reach_drop_threshold' => (float) env('FACEBOOK_AUTOMATION_REACH_DROP_THRESHOLD', 30.0),
+            'notify_email' => env('FACEBOOK_AUTOMATION_ALERT_EMAIL'),
+            'notify_slack_webhook' => env('FACEBOOK_AUTOMATION_SLACK_WEBHOOK'),
+        ],
     ],
 ];
