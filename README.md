@@ -1,45 +1,93 @@
 # Laravel Facebook Automation
 
+<p align="center">
+  <img src="https://img.shields.io/badge/PHP-8.3+-777BB4?style=flat&logo=php" alt="PHP 8.3+">
+  <img src="https://img.shields.io/badge/Laravel-12|13-FF2D20?style=flat&logo=laravel" alt="Laravel 12|13">
+  <img src="https://img.shields.io/badge/Filament-5-4F46E5?style=flat" alt="Filament 5">
+  <img src="https://img.shields.io/badge/Meta_Graph_API-v25.0-0668E1?style=flat&logo=facebook" alt="Meta Graph API">
+  <img src="https://img.shields.io/badge/OpenAI-Responses_API-412991?style=flat&logo=openai" alt="OpenAI">
+  <img src="https://img.shields.io/badge/version-0.2.0--beta-blue" alt="Version">
+</p>
+
 [العربية](README.ar.md)
 
-A reusable Laravel + Filament 5 package for Facebook Page automation.
+A production-ready Laravel + Filament 5 package for **Facebook Page automation** with a built-in **Analytics & Reporting Suite**.
 
-It can prepare product posts before their publish time, generate safe marketing copy with OpenAI or a deterministic template, publish product images, place the product URL in the first Page comment, process Page webhooks, send a private Messenger reply, and optionally add a public reply below the customer comment.
+It prepares product posts, generates safe marketing copy with OpenAI, publishes to Facebook, handles webhooks, sends private Messenger replies, and now — **tracks performance, compares pages, exports reports, and alerts you when engagement drops**.
 
-> Status: public beta. Use a review workflow and a test Page before enabling full automatic publishing.
+> **Status:** Public beta. Use a review workflow and a test Page before enabling full automatic publishing.
 
-## Features
+---
 
-- Automatic product selection with repeat protection.
-- Scheduled preparation before the publish time.
-- Review mode or fully automatic mode.
-- OpenAI Responses API copy generation.
-- Deterministic template fallback when OpenAI is disabled or unavailable.
-- Public-caption policy that removes prices, old prices, discounts, URLs, and “no specifications” placeholders.
-- Price and product details in the private reply only.
-- Product URL in the first Page comment.
-- Signed Meta webhook verification.
-- Private Messenger replies from Page comments.
-- Optional public comment replies.
-- Wildcard reply rule: any customer comment can trigger the private reply.
-- Idempotent queue jobs and duplicate-post protection.
-- Filament resources for posts, reply rules, reply logs, and settings.
-- Feature switches for every major automation capability.
-- Generic product integration through configuration or a custom provider.
-- Laravel package auto-discovery.
+## ✨ What's New in v0.2
 
-## Requirements
+| Feature | Description |
+|---------|-------------|
+| 📊 **Analytics Dashboard** | Real-time Filament dashboard with Reach, Engagement, Response Rate, and Follower Growth widgets. |
+| 📄 **PDF & Excel Export** | One-click export of insights and top-performing posts. |
+| ⚖️ **Page Comparison (A vs B)** | Compare two Facebook Pages side-by-side across 6 key metrics. |
+| 🚨 **Engagement Alerts** | Automatic alerts via Email, Slack, and Filament notifications when engagement rate or reach drops below your threshold. |
+| 📸 **Instagram Insights** *(coming in v0.3)* | Sync Instagram Business Account metrics alongside Facebook. |
+
+---
+
+## 🚀 Features
+
+### Core Automation
+- **Automatic product selection** with repeat protection (configurable cooldown).
+- **Scheduled preparation** before publish time (default: 30 min).
+- **Review mode** or fully **automatic mode**.
+- **OpenAI Responses API** for marketing copy generation.
+- **Deterministic template fallback** when OpenAI is disabled or fails.
+- **Content safety policy**: prices, URLs, and discounts are removed from public captions and sent only in private replies.
+- **Product URL** placed in the first Page comment automatically.
+- **Signed Meta webhook verification** (`X-Hub-Signature-256`).
+- **Private Messenger replies** triggered by any customer comment.
+- **Optional public comment replies** with wildcard rules.
+- **Idempotent queue jobs** and duplicate-post protection.
+
+### Analytics Suite
+- **Multi-page support** — track and compare multiple Facebook Pages.
+- **Daily insights sync** — reach, engagement, messages, response rate, follower growth.
+- **Top-performing posts** table with engagement rate calculation.
+- **30-day trend charts** (Reach vs Engagement).
+- **Response time analytics** with target alerts.
+- **Scheduled sync** via Laravel Scheduler (every 6 hours).
+
+### Reporting & Alerts
+- **PDF Report** — branded, printable report with stats, daily breakdown, and top posts.
+- **Excel Export** — insights sheet + posts sheet.
+- **Page Comparison** — select Page A vs Page B, choose period (7/30/90 days), see winner per metric.
+- **Smart Alerts** — configurable thresholds for engagement rate and reach drop. Notifies via:
+  - Filament database notifications
+  - Email
+  - Slack webhook
+
+### Filament Panel
+- **Product Posts** — review, edit, and approve scheduled posts.
+- **Auto Replies** — manage reply rules and triggers.
+- **Reply Log** — audit all sent replies.
+- **Settings** — feature switches, timezone, scheduling times.
+- **Analytics Dashboard** — visual overview of all metrics.
+- **Analytics Pages** — manage connected Facebook Pages for syncing.
+
+---
+
+## 📋 Requirements
 
 - PHP 8.3+
 - Laravel 12 or 13
 - Filament 5
-- A database-backed queue for production is recommended
+- Database-backed queue for production
 - A Meta app connected to a Facebook Page
+- For exports: `maatwebsite/excel` and `barryvdh/laravel-dompdf`
 
-## Installation
+---
+
+## 📦 Installation
 
 ```bash
-composer require fenixthelord/laravel-facebook-automation:^0.1@beta
+composer require fenixthelord/laravel-facebook-automation:^0.2@beta
 ```
 
 Run the installer:
@@ -48,7 +96,7 @@ Run the installer:
 php artisan facebook-automation:install --migrate
 ```
 
-For a non-standard product schema, publish a ready-to-edit provider starter too:
+For a non-standard product schema, publish the custom provider starter:
 
 ```bash
 php artisan facebook-automation:install --migrate --provider
@@ -56,11 +104,14 @@ php artisan facebook-automation:install --migrate --provider
 
 The package service provider is discovered automatically by Laravel.
 
-## Environment variables
+---
 
-Add these values to `.env`:
+## ⚙️ Environment Variables
+
+Add these to `.env`:
 
 ```env
+# Core
 FACEBOOK_AUTOMATION_ENABLED=true
 
 FACEBOOK_APP_ID=
@@ -80,20 +131,76 @@ FACEBOOK_AUTOMATION_MAX_IMAGES=4
 FACEBOOK_AUTOMATION_QUEUE=facebook
 FACEBOOK_AUTOMATION_FILAMENT_PANELS=admin
 
+# OpenAI
 OPENAI_API_KEY=
 OPENAI_MODEL=gpt-5-mini
+
+# Analytics Alerts (optional)
+FACEBOOK_AUTOMATION_ALERT_EMAIL=admin@yourstore.com
+FACEBOOK_AUTOMATION_SLACK_WEBHOOK=https://hooks.slack.com/services/...
 ```
 
-Then clear cached configuration:
+Clear cache:
 
 ```bash
 php artisan optimize:clear
 php artisan queue:restart
 ```
 
-## Meta permissions
+---
 
-The exact permissions available depend on your Meta app use case and review state. The package features normally require:
+## 📊 Analytics Setup
+
+### 1. Add a Facebook Page for Analytics
+
+Go to **Filament → Facebook Automation → Analytics Pages → Create**.
+
+| Field | Description |
+|-------|-------------|
+| `page_id` | Your Facebook Page numeric ID |
+| `name` | Display name |
+| `access_token` | Page Access Token from Meta Developer |
+| `is_active` | Enable/disable syncing |
+
+### 2. Sync Data
+
+```bash
+# Sync all active pages
+php artisan facebook-automation:analytics:sync
+
+# Sync specific page
+php artisan facebook-automation:analytics:sync --page=123456789
+```
+
+### 3. Schedule Automatic Sync
+
+In `app/Console/Kernel.php`:
+
+```php
+$schedule->command('facebook-automation:analytics:sync')->everySixHours();
+$schedule->command('facebook-automation:analytics:check-alerts')->dailyAt('09:00');
+```
+
+### 4. Export Reports
+
+```bash
+# PDF report
+php artisan facebook-automation:analytics:export --page=123456 --days=30 --format=pdf
+
+# Excel insights
+php artisan facebook-automation:analytics:export --page=123456 --days=30 --format=excel
+
+# Excel posts list
+php artisan facebook-automation:analytics:export --page=123456 --days=30 --format=posts-excel
+```
+
+You can also export directly from the Filament **Analytics Pages** table using the action buttons.
+
+---
+
+## 🔐 Meta Permissions
+
+The exact permissions depend on your Meta app use case and review state. The package normally requires:
 
 ```text
 pages_show_list
@@ -104,11 +211,17 @@ pages_manage_engagement
 pages_messaging
 ```
 
-The Page access token must belong to the configured Page and include the permissions needed by the features you enable.
+For **Analytics insights**, you also need:
+
+```text
+read_insights
+```
 
 Never commit or publish Meta tokens.
 
-## Webhook
+---
+
+## 🌐 Webhook
 
 The package registers:
 
@@ -128,7 +241,9 @@ Subscribe the Page webhook to the `feed` field so comment events reach the packa
 
 Signature validation uses `X-Hub-Signature-256` and `FACEBOOK_APP_SECRET`. It is enabled by default.
 
-## Queue worker
+---
+
+## ⚡ Queue Worker
 
 Production:
 
@@ -157,16 +272,9 @@ stdout_logfile=/var/www/app/storage/logs/facebook-automation-worker.log
 stopwaitsecs=3600
 ```
 
-Shared hosting Cron example:
+---
 
-```cron
-* * * * * cd /home/USER/app && php artisan schedule:run >> storage/logs/facebook-automation-scheduler.log 2>&1
-* * * * * flock -n /tmp/facebook-automation-queue.lock -c "cd /home/USER/app && php artisan queue:work --queue=facebook,default --stop-when-empty --sleep=1 --tries=3 --timeout=180 --max-time=240 >> storage/logs/facebook-automation-queue.log 2>&1"
-```
-
-Do not paste the five Cron stars into the cPanel **Command** field. cPanel provides the schedule fields separately.
-
-## Scheduler
+## 📅 Scheduler
 
 The package registers these Laravel scheduled commands automatically:
 
@@ -190,9 +298,9 @@ Example with a publish time of `10:00` and `prepare_minutes=30`:
 10:00  Page adds the product-link comment
 ```
 
-In `review` mode, the post remains a draft. In `automatic` mode, it publishes at the scheduled time.
+---
 
-## Filament panel
+## 🎛️ Filament Panel
 
 The package automatically registers itself in the configured panel IDs:
 
@@ -200,17 +308,19 @@ The package automatically registers itself in the configured panel IDs:
 FACEBOOK_AUTOMATION_FILAMENT_PANELS=admin
 ```
 
-Pages:
+Navigation structure:
 
 ```text
 Facebook Automation
-├── Product Posts
-├── Auto Replies
-├── Reply Log
-└── Settings
+├── 📊 Analytics Dashboard
+├── 🌐 Analytics Pages
+├── 📝 Product Posts
+├── 💬 Auto Replies
+├── 📜 Reply Log
+└── ⚙️ Settings
 ```
 
-To register the plugin manually instead, disable automatic registration:
+To register manually instead, disable automatic registration:
 
 ```env
 FACEBOOK_AUTOMATION_FILAMENT=false
@@ -223,262 +333,72 @@ use Fenixthelord\FacebookAutomation\FacebookAutomationPlugin;
 
 public function panel(\Filament\Panel $panel): \Filament\Panel
 {
-    return $panel
-        ->plugin(FacebookAutomationPlugin::make());
+    return $panel->plugin(FacebookAutomationPlugin::make());
 }
 ```
 
-## Product integration
+---
 
-A package cannot safely guess every application's product schema. This package provides two integration modes.
+## 📦 Product Integration
 
-### Option A: configuration-only integration
+See [README.ar.md](README.ar.md) or the original docs for detailed product integration (Option A: Config-only, Option B: Custom Provider).
 
-Publish the config:
+---
 
-```bash
-php artisan vendor:publish --tag=facebook-automation-config
-```
+## 🔔 Alert Configuration
 
-Configure the model and mapping in `config/facebook-automation.php`:
+Alerts are configured in `config/facebook-automation.php`:
 
 ```php
-'products' => [
-    'model' => App\Models\Product::class,
-
-    'columns' => [
-        'title' => 'name',
-        'sku' => 'sku',
-        'short_description' => 'short_description',
-        'description' => 'description',
-        'price' => 'price',
-        'old_price' => 'old_price',
-        'quantity' => 'quantity',
-        'condition' => 'condition_label',
-        'stock_label' => 'stock_label',
-        'featured' => 'is_featured',
-        'active' => null,
-        'published' => null,
-        'url' => null,
-    ],
-
-    'scopes' => [
-        'eligible' => null,
-        'published' => 'published',
-        'available' => 'available',
-    ],
-
-    'relations' => [
-        'images' => 'images',
-        'category' => 'category',
-    ],
-
-    'images' => [
-        'disk' => 'public',
-        'path_column' => 'path',
-        'url_column' => 'url',
-        'primary_column' => 'is_primary',
-        'sort_column' => 'sort_order',
-    ],
-
-    'url' => [
-        'route_name' => 'products.show',
-        'route_parameter' => 'product',
-        'route_key_column' => 'slug',
+'analytics' => [
+    'alerts' => [
+        'enabled' => true,
+        'engagement_rate_threshold' => 2.0,   // Alert if < 2%
+        'reach_drop_threshold' => 30,          // Alert if drop > 30%
+        'notify_email' => env('FACEBOOK_AUTOMATION_ALERT_EMAIL'),
+        'notify_slack_webhook' => env('FACEBOOK_AUTOMATION_SLACK_WEBHOOK'),
     ],
 ],
 ```
 
-The default provider loads the configured image and category relations, excludes recently published products, and maps the model to package-owned product data.
+When triggered, alerts are sent via:
+- **Filament Database Notification** — appears in the admin panel bell icon.
+- **Email** — branded HTML email with alert details.
+- **Slack** — instant message to your configured webhook.
 
-### Option B: custom provider
+---
 
-For an unusual schema, implement:
+## 🛠️ Commands Reference
 
-```php
-Fenixthelord\FacebookAutomation\Contracts\ProductProvider
-```
+| Command | Description |
+|---------|-------------|
+| `facebook-automation:doctor --facebook` | Check installation health |
+| `facebook-automation:prepare` | Prepare due scheduled posts |
+| `facebook-automation:prepare --force --product=123` | Prepare specific product |
+| `facebook-automation:publish-due` | Publish posts whose time has arrived |
+| `facebook-automation:analytics:sync` | Sync analytics data from Facebook API |
+| `facebook-automation:analytics:sync --page=123` | Sync specific page |
+| `facebook-automation:analytics:export --page=123 --format=pdf` | Export PDF report |
+| `facebook-automation:analytics:export --page=123 --format=excel` | Export Excel insights |
+| `facebook-automation:analytics:check-alerts` | Check and send engagement alerts |
 
-A complete starter exists at:
+---
 
-```text
-stubs/CustomProductProvider.php.stub
-```
+## 📊 Dashboard Widgets
 
-Register it in the published config:
+| Widget | Description |
+|--------|-------------|
+| **Page Selector** | Dropdown to choose which Page to analyze |
+| **Posts Overview** | 6 stat cards: Posts, Reach, Engagement Rate, Likes, Response Rate, Followers Growth |
+| **Engagement Chart** | 30-day line chart: Reach vs Engagement |
+| **Top Products** | Table of highest-performing posts with engagement rate |
+| **Response Rate** | Messages received, replied, and average response time |
+| **Recent Activity** | Last 5 posts with quick stats |
+| **Page Comparison** | Side-by-side comparison of two Pages (7/30/90 days) |
 
-```php
-'products' => [
-    'provider' => App\Facebook\CustomProductProvider::class,
-],
-```
+---
 
-### Model contract
-
-A product model may also implement:
-
-```php
-Fenixthelord\FacebookAutomation\Contracts\FacebookPostable
-```
-
-and return a `ProductData` object from:
-
-```php
-public function toFacebookAutomationProductData(): ProductData
-```
-
-## Content safety policy
-
-The package enforces these rules again immediately before publishing:
-
-- No price in the public post.
-- No old price or discount line in the public post.
-- No external URL in the public post.
-- No “no specifications are recorded” placeholder.
-- No required keyword such as “write price”.
-- The CTA asks for any comment.
-- Price and product URL remain available in the private message.
-- The product URL is published in the first Page comment.
-
-This protects template-generated content, AI-generated content, and manually edited drafts.
-
-## Feature switches
-
-All switches are available in Filament and through config:
-
-```php
-'features' => [
-    'automatic_posts' => true,
-    'ai_generation' => true,
-    'template_fallback' => true,
-    'private_replies' => true,
-    'public_replies' => true,
-    'link_comment' => true,
-    'validate_webhook_signature' => true,
-    'allow_text_only_when_images_fail' => false,
-],
-```
-
-Credentials remain in `.env`; the Filament settings page stores non-secret operational settings only.
-
-## Commands
-
-Check the installation:
-
-```bash
-php artisan facebook-automation:doctor --facebook
-```
-
-Prepare a due scheduled post:
-
-```bash
-php artisan facebook-automation:prepare
-```
-
-Generate a specific product immediately without publishing:
-
-```bash
-php artisan facebook-automation:prepare --force --product=123
-```
-
-Generate and publish a specific product:
-
-```bash
-php artisan facebook-automation:prepare --force --product=123 --publish
-```
-
-Queue prepared posts whose time has arrived:
-
-```bash
-php artisan facebook-automation:publish-due
-```
-
-## Programmatic usage
-
-Using the facade:
-
-```php
-use FacebookAutomation;
-
-$post = FacebookAutomation::createForProduct(
-    productId: 123,
-    scheduledFor: now()->addHour()->toImmutable(),
-    autoPublish: true,
-);
-```
-
-Using dependency injection:
-
-```php
-use Fenixthelord\FacebookAutomation\Services\FacebookAutomationManager;
-
-public function publish(FacebookAutomationManager $automation)
-{
-    return $automation->createForProduct(
-        productId: request('product_id'),
-        scheduledFor: now()->toImmutable(),
-        autoPublish: true,
-    );
-}
-```
-
-## Events
-
-```text
-FacebookPostPrepared
-FacebookPostPublished
-FacebookReplySent
-```
-
-Listeners can use these events for analytics, notifications, or audit logs.
-
-## Troubleshooting
-
-### Post generation provider is `template`
-
-OpenAI was disabled, the API key was missing, or the API request failed. Inspect:
-
-```text
-generation_meta.generation_error
-```
-
-### Facebook error 190 / subcode 463
-
-The Page access token expired or was invalidated. Generate a valid Page token, update `.env`, then run:
-
-```bash
-php artisan optimize:clear
-php artisan queue:restart
-```
-
-### Permission error 200
-
-The Page token does not contain the permission required by the attempted feature. Confirm the Meta use case, Page access, app review state, and token scopes.
-
-### Jobs remain pending
-
-A scheduler only dispatches jobs. A queue worker must also run.
-
-```bash
-php artisan queue:work --queue=facebook,default
-```
-
-### Webhook returns 403
-
-Confirm:
-
-```env
-FACEBOOK_VERIFY_TOKEN=
-FACEBOOK_APP_SECRET=
-```
-
-and verify that Meta uses the exact callback URL generated by:
-
-```bash
-php artisan route:list --name=facebook-automation
-```
-
-## Testing
+## 🧪 Testing
 
 ```bash
 composer install
@@ -487,24 +407,22 @@ composer check
 
 The test suite uses Orchestra Testbench.
 
-## Publishing this package
+---
+
+## 🚀 Publishing This Package
 
 See [PUBLISHING.md](PUBLISHING.md) for complete GitHub, version tag, Packagist, and webhook instructions.
 
-First beta tag:
+Beta tag:
 
 ```bash
-git tag -a v0.1.0-beta.1 -m "First public beta"
-git push origin v0.1.0-beta.1
+git tag -a v0.2.0-beta.1 -m "Analytics Suite Release"
+git push origin v0.2.0-beta.1
 ```
 
-Packagist install command after submission:
+---
 
-```bash
-composer require fenixthelord/laravel-facebook-automation:^0.1@beta
-```
-
-## Security
+## 🔒 Security
 
 - Keep all secrets in `.env`.
 - Never print tokens in logs.
@@ -512,24 +430,8 @@ composer require fenixthelord/laravel-facebook-automation:^0.1@beta
 - Keep webhook signature validation enabled.
 - Give the Meta token only the permissions required by enabled features.
 
-## Licence
-
-MIT. See [LICENSE](LICENSE).
-
 ---
 
-## بدء سريع بالعربية
+## 📄 Licence
 
-```bash
-composer require fenixthelord/laravel-facebook-automation:^0.1@beta
-php artisan facebook-automation:install --migrate
-```
-
-ضع مفاتيح Meta في `.env`، واضبط Product model من `config/facebook-automation.php`، ثم شغّل:
-
-```bash
-php artisan facebook-automation:doctor --facebook
-php artisan queue:work --queue=facebook,default --tries=3 --timeout=180
-```
-
-البكج يسجل جدولة التحضير والنشر تلقائياً. على السيرفر يجب أن يكون `schedule:run` والـQueue Worker شغالين باستمرار أو عبر Cron.
+MIT. See [LICENSE](LICENSE).

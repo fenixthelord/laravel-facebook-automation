@@ -152,4 +152,18 @@ return [
         'prefix' => env('FACEBOOK_AUTOMATION_ROUTE_PREFIX', 'facebook-automation'),
         'middleware' => [],
     ],
+    'analytics' => [
+            'exports' => [
+                'enabled' => true,
+                'disk' => 'local',
+                'path' => 'exports/facebook-automation',
+            ],
+            'alerts' => [
+                'enabled' => true,
+                'engagement_rate_threshold' => 2.0,
+                'reach_drop_threshold' => 30,
+                'notify_email' => env('FACEBOOK_AUTOMATION_ALERT_EMAIL'),
+                'notify_slack_webhook' => env('FACEBOOK_AUTOMATION_SLACK_WEBHOOK'),
+            ],
+    ],
 ];

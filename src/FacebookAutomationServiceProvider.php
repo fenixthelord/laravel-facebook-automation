@@ -15,6 +15,9 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\AboutCommand;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
+use Fenixthelord\FacebookAutomation\Commands\SyncFacebookAnalyticsCommand;
+use Fenixthelord\FacebookAutomation\Commands\ExportAnalyticsCommand;
+use Fenixthelord\FacebookAutomation\Commands\CheckEngagementAlert;
 
 class FacebookAutomationServiceProvider extends PackageServiceProvider
 {
@@ -25,7 +28,7 @@ class FacebookAutomationServiceProvider extends PackageServiceProvider
         $package
             ->name('facebook-automation')
             ->hasConfigFile()
-            ->hasMigration('create_facebook_automation_tables')
+            ->hasMigration('create_facebook_automation_tables', '2026_08_12_000001_create_facebook_analytics_tables')
             ->hasRoute('web')
             ->hasViews()
             ->hasTranslations()
@@ -34,6 +37,9 @@ class FacebookAutomationServiceProvider extends PackageServiceProvider
                 PrepareCommand::class,
                 PublishDueCommand::class,
                 DoctorCommand::class,
+                SyncFacebookAnalyticsCommand::class,
+                ExportAnalyticsCommand::class,
+                CheckEngagementAlert::class,
             ]);
     }
 
