@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Fenixthelord\FacebookAutomation\Jobs;
 
 use Fenixthelord\FacebookAutomation\Models\FacebookPost;
 use Fenixthelord\FacebookAutomation\Services\FacebookPublisher;
+use Fenixthelord\FacebookAutomation\Support\SecretRedactor;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -60,20 +63,21 @@ class PostFacebookLinkCommentJob implements ShouldBeUnique, ShouldQueue
             $post->update([
                 'link_comment_message' => (string) ($result['message'] ?? $post->link_comment_message),
                 'facebook_link_comment_id' => (string) $result['id'],
-                'link_comment_meta' => $result,
+                'link_comment_meta' => SecretRedactor::value($result),
                 'link_comment_posted_at' => now(),
                 'link_comment_error' => null,
             ]);
-        } catch (Throwable $e) {
-            $post->update(['link_comment_error' => $e->getMessage()]);
-            throw $e;
+        } catch (Throwable $exception) {
+            $post->update(['link_comment_error' => SecretRedactor::exception($exception)]);
+
+            throw $exception;
         }
     }
 
     public function failed(Throwable $exception): void
     {
         FacebookPost::query()->whereKey($this->facebookPostId)->update([
-            'link_comment_error' => $exception->getMessage(),
+            'link_comment_error' => SecretRedactor::exception($exception),
         ]);
     }
 }

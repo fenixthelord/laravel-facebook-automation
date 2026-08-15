@@ -8,20 +8,20 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('facebook_analytics_pages', function (Blueprint $table) {
+        Schema::create('facebook_analytics_pages', function (Blueprint $table): void {
             $table->id();
             $table->string('page_id', 64)->unique();
             $table->string('name');
             $table->string('category')->nullable();
-            $table->unsignedBigInteger('followers_count')->default(0);
-            $table->text('access_token'); // NOT nullable — a page without token is useless
+            $table->unsignedBigInteger('followers_count')->nullable();
+            $table->text('access_token');
             $table->boolean('is_active')->default(true);
             $table->timestamps();
 
             $table->index('is_active');
         });
 
-        Schema::create('facebook_analytics_posts', function (Blueprint $table) {
+        Schema::create('facebook_analytics_posts', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('page_id')->constrained('facebook_analytics_pages')->cascadeOnDelete();
             $table->string('post_id', 128)->unique();
@@ -30,8 +30,8 @@ return new class extends Migration
             $table->timestamp('published_at')->nullable();
             $table->timestamp('synced_at')->nullable();
 
-            // Engagement metrics
-            $table->unsignedBigInteger('likes_count')->default(0);
+            $table->unsignedBigInteger('reactions_count')->nullable()->comment('All reactions reported by Meta');
+            $table->unsignedBigInteger('likes_count')->default(0)->comment('Like reactions only when separately available');
             $table->unsignedBigInteger('love_count')->default(0);
             $table->unsignedBigInteger('wow_count')->default(0);
             $table->unsignedBigInteger('haha_count')->default(0);
@@ -40,10 +40,12 @@ return new class extends Migration
             $table->unsignedBigInteger('comments_count')->default(0);
             $table->unsignedBigInteger('shares_count')->default(0);
 
-            // Reach & Impressions (FIXED: separated)
-            $table->unsignedBigInteger('reach_count')->default(0)->comment('Unique people who saw the post');
-            $table->unsignedBigInteger('impressions_count')->default(0)->comment('Total times the post was displayed');
-            $table->unsignedBigInteger('clicks_count')->default(0);
+            $table->unsignedBigInteger('media_viewers_count')->nullable()->comment('Current unique Media Viewers metric');
+            $table->unsignedBigInteger('media_views_count')->nullable()->comment('Current Media Views metric');
+            $table->unsignedBigInteger('reach_count')->nullable()->comment('Legacy unique reach; retained for historical compatibility');
+            $table->unsignedBigInteger('impressions_count')->nullable()->comment('Legacy impressions; retained for historical compatibility');
+            $table->unsignedBigInteger('clicks_count')->nullable();
+            $table->unsignedBigInteger('meta_engagements_count')->nullable()->comment('Meta-reported post engagement metric when available');
 
             $table->json('media')->nullable();
             $table->json('raw_data')->nullable();
@@ -53,34 +55,25 @@ return new class extends Migration
             $table->index(['page_id', 'synced_at']);
         });
 
-        Schema::create('facebook_analytics_insights', function (Blueprint $table) {
+        Schema::create('facebook_analytics_insights', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('page_id')->constrained('facebook_analytics_pages')->cascadeOnDelete();
             $table->date('date');
 
-            // Follower metrics (FIXED: using page_new_likes as proxy, documented)
-            $table->unsignedBigInteger('new_followers')->default(0)->comment('page_new_likes metric from Graph API');
-
-            // Post metrics
-            $table->unsignedBigInteger('posts_published')->default(0)->comment('Count of posts published on this date');
-
-            // Reach & Impressions (FIXED: separated)
-            $table->unsignedBigInteger('total_reach')->default(0)->comment('page_impressions_unique or page_posts_impressions_unique');
-            $table->unsignedBigInteger('total_impressions')->default(0)->comment('page_impressions or page_posts_impressions');
-
-            // Engagement
-            $table->unsignedBigInteger('total_engagement')->default(0)->comment('page_post_engagements or page_consumptions');
-
-            // Messaging
-            $table->unsignedBigInteger('messages_received')->default(0);
-            $table->unsignedBigInteger('messages_replied')->default(0);
-            $table->decimal('response_rate', 5, 2)->default(0)->comment('Percentage of messages replied');
-            $table->decimal('avg_response_time', 8, 2)->default(0)->comment('Average response time in minutes');
-
+            $table->unsignedBigInteger('new_followers')->nullable()->comment('New followers metric when available');
+            $table->unsignedBigInteger('posts_published')->default(0);
+            $table->unsignedBigInteger('total_media_viewers')->nullable()->comment('Current daily unique Media Viewers metric');
+            $table->unsignedBigInteger('total_media_views')->nullable()->comment('Current daily Media Views metric');
+            $table->unsignedBigInteger('total_reach')->nullable()->comment('Legacy daily reach retained for historical compatibility');
+            $table->unsignedBigInteger('total_impressions')->nullable()->comment('Legacy daily impressions retained for historical compatibility');
+            $table->unsignedBigInteger('total_engagement')->nullable()->comment('Meta-reported page/post engagement metric when available');
+            $table->unsignedBigInteger('messages_received')->nullable();
+            $table->unsignedBigInteger('messages_replied')->nullable();
+            $table->decimal('response_rate', 5, 2)->nullable()->comment('Messaging response rate; never used as post engagement rate');
+            $table->decimal('avg_response_time', 8, 2)->nullable()->comment('Average messaging response time in minutes');
             $table->json('breakdown')->nullable();
             $table->timestamps();
 
-            // Prevent duplicate snapshots
             $table->unique(['page_id', 'date'], 'fb_analytics_insights_page_date_unique');
             $table->index(['page_id', 'date']);
         });

@@ -1,31 +1,59 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Fenixthelord\FacebookAutomation\Filament\Widgets;
 
+use Fenixthelord\FacebookAutomation\Models\FacebookAnalyticsInsight;
 use Filament\Widgets\ChartWidget;
 use Livewire\Attributes\On;
 
 class EngagementChartWidget extends ChartWidget
 {
-    protected static ?string $heading = 'Reach vs Engagement (30 Days)';
+    protected static ?string $heading = 'Audience vs Meta Engagement (30 Days)';
+
     protected int|string|array $columnSpan = 2;
+
     protected static ?int $sort = 2;
+
     public ?int $selectedPage = null;
 
     #[On('page-selected')]
-    public function updatePage($pageId): void { $this->selectedPage = $pageId; $this->updateChartData(); }
+    public function updatePage($pageId): void
+    {
+        $this->selectedPage = is_numeric($pageId) ? (int) $pageId : null;
+        $this->updateChartData();
+    }
 
     protected function getData(): array
     {
-        if (!$this->selectedPage) return ['datasets' => [], 'labels' => []];
-        $insights = \Fenixthelord\FacebookAutomation\Models\FacebookAnalyticsInsight::where('page_id', $this->selectedPage)->where('date', '>=', now()->subDays(30))->orderBy('date')->get();
+        if (! $this->selectedPage) {
+            return ['datasets' => [], 'labels' => []];
+        }
+
+        $insights = FacebookAnalyticsInsight::query()
+            ->where('page_id', $this->selectedPage)
+            ->where('date', '>=', now()->subDays(30)->format('Y-m-d'))
+            ->orderBy('date')
+            ->get();
+
         return [
             'datasets' => [
-                ['label' => 'Reach', 'data' => $insights->pluck('total_reach')->toArray(), 'borderColor' => '#3b82f6', 'backgroundColor' => 'rgba(59, 130, 246, 0.1)', 'fill' => true, 'tension' => 0.4],
-                ['label' => 'Engagement', 'data' => $insights->pluck('total_engagement')->toArray(), 'borderColor' => '#10b981', 'backgroundColor' => 'rgba(16, 185, 129, 0.1)', 'fill' => true, 'tension' => 0.4],
+                [
+                    'label' => 'Unique Audience',
+                    'data' => $insights->map(fn (FacebookAnalyticsInsight $insight): int => $insight->audienceCount())->all(),
+                ],
+                [
+                    'label' => 'Meta Engagement',
+                    'data' => $insights->pluck('total_engagement')->map(fn ($value): int => (int) ($value ?? 0))->all(),
+                ],
             ],
-            'labels' => $insights->pluck('date')->map(fn ($d) => $d->format('M d'))->toArray(),
+            'labels' => $insights->pluck('date')->map(fn ($date): string => $date->format('M d'))->all(),
         ];
     }
-    protected function getType(): string { return 'line'; }
+
+    protected function getType(): string
+    {
+        return 'line';
+    }
 }

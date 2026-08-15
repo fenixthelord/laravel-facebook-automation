@@ -1,63 +1,112 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Fenixthelord\FacebookAutomation\Filament\Resources;
 
-use Fenixthelord\FacebookAutomation\Models\FacebookAnalyticsPage;
+use BackedEnum;
 use Fenixthelord\FacebookAutomation\Filament\Resources\FacebookAnalyticsPageResource\Pages;
-use Filament\Forms;
-use Filament\Forms\Form;
+use Fenixthelord\FacebookAutomation\Models\FacebookAnalyticsPage;
+use Fenixthelord\FacebookAutomation\Services\AnalyticsExportService;
+use Filament\Actions\Action;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
-use Filament\Tables;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Artisan;
+use UnitEnum;
 
 class FacebookAnalyticsPageResource extends Resource
 {
     protected static ?string $model = FacebookAnalyticsPage::class;
-    protected static ?string $navigationIcon = 'heroicon-o-globe-alt';
-    protected static ?string $navigationGroup = 'Facebook Automation';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-globe-alt';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Facebook Automation';
+
     protected static ?string $navigationLabel = 'Analytics Pages';
+
     protected static ?int $navigationSort = 101;
 
-    public static function form(Form $form): Form
+    public static function form(Schema $schema): Schema
     {
-        return $form->schema([
-            Forms\Components\Section::make('Page Information')->schema([
-                Forms\Components\TextInput::make('page_id')->required()->unique(ignoreRecord: true)->placeholder('123456789012345'),
-                Forms\Components\TextInput::make('name')->required(),
-                Forms\Components\TextInput::make('category')->placeholder('Retail / E-commerce'),
-            ]),
-            Forms\Components\Section::make('Access')->schema([
-                Forms\Components\TextInput::make('access_token')->required()->password()->revealable()->helperText('Page Access Token from Meta Developer'),
-                Forms\Components\Toggle::make('is_active')->default(true)->helperText('Disable to pause syncing'),
-            ]),
+        return $schema->components([
+            Section::make('Page Information')
+                ->schema([
+                    TextInput::make('page_id')
+                        ->required()
+                        ->unique(ignoreRecord: true)
+                        ->maxLength(64),
+                    TextInput::make('name')->required()->maxLength(255),
+                    TextInput::make('category')->maxLength(255),
+                ]),
+            Section::make('Access')
+                ->schema([
+                    TextInput::make('access_token')
+                        ->password()
+                        ->required(fn (string $operation): bool => $operation === 'create')
+                        ->dehydrated(fn (?string $state): bool => filled($state))
+                        ->helperText('Stored encrypted by the package model cast.'),
+                    Toggle::make('is_active')
+                        ->default(true)
+                        ->helperText('Disable to pause analytics synchronization.'),
+                ]),
         ]);
     }
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
-            Tables\Columns\TextColumn::make('name')->searchable()->sortable()->weight('font-bold'),
-            Tables\Columns\TextColumn::make('page_id')->copyable()->fontFamily('mono')->size('sm'),
-            Tables\Columns\TextColumn::make('followers_count')->numeric()->sortable()->icon('heroicon-m-users'),
-            Tables\Columns\IconColumn::make('is_active')->boolean(),
-            Tables\Columns\TextColumn::make('updated_at')->since()->sortable(),
-        ])->filters([
-            Tables\Filters\TernaryFilter::make('is_active'),
-        ])->actions([
-            Tables\Actions\EditAction::make(),
-            Tables\Actions\Action::make('sync')->icon('heroicon-m-arrow-path')->color('success')->requiresConfirmation()
-                ->action(function (FacebookAnalyticsPage $record) {
-                    \Illuminate\Support\Facades\Artisan::call('facebook-automation:analytics:sync', ['--page' => $record->page_id]);
-                })->after(fn () => redirect(request()->header('Referer'))),
-            Tables\Actions\Action::make('export_pdf')->icon('heroicon-m-document-arrow-down')->color('warning')
-                ->action(function (FacebookAnalyticsPage $record) {
-                    $service = app(\Fenixthelord\FacebookAutomation\Services\AnalyticsExportService::class);
-                    $url = $service->exportPdf($record);
-                    redirect($url);
-                }),
-        ])->bulkActions([
-            Tables\Actions\BulkActionGroup::make([Tables\Actions\DeleteBulkAction::make()]),
-        ]);
+        return $table
+            ->columns([
+                TextColumn::make('name')->searchable()->sortable(),
+                TextColumn::make('page_id')->copyable(),
+                TextColumn::make('followers_count')->numeric()->sortable()->placeholder('Unavailable'),
+                IconColumn::make('is_active')->boolean(),
+                TextColumn::make('updated_at')->since()->sortable(),
+            ])
+            ->filters([
+                TernaryFilter::make('is_active'),
+            ])
+            ->recordActions([
+                EditAction::make(),
+                Action::make('sync')
+                    ->icon('heroicon-m-arrow-path')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->action(function (FacebookAnalyticsPage $record): void {
+                        $exitCode = Artisan::call('facebook-automation:analytics:sync', [
+                            '--page' => $record->page_id,
+                        ]);
+
+                        Notification::make()
+                            ->title($exitCode === 0 ? 'Analytics sync completed' : 'Analytics sync failed')
+                            ->color($exitCode === 0 ? 'success' : 'danger')
+                            ->send();
+                    }),
+                Action::make('export_pdf')
+                    ->icon('heroicon-m-document-arrow-down')
+                    ->color('warning')
+                    ->visible(fn (): bool => (bool) config('facebook-automation.analytics.exports.enabled', true))
+                    ->action(function (FacebookAnalyticsPage $record) {
+                        $url = app(AnalyticsExportService::class)->exportPdf($record);
+
+                        return redirect()->away($url);
+                    }),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make(),
+                ]),
+            ]);
     }
 
     public static function getPages(): array

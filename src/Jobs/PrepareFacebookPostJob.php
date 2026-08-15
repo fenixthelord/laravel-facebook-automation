@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Fenixthelord\FacebookAutomation\Jobs;
 
 use Fenixthelord\FacebookAutomation\Contracts\ProductProvider;
@@ -7,6 +9,7 @@ use Fenixthelord\FacebookAutomation\Data\ProductData;
 use Fenixthelord\FacebookAutomation\Events\FacebookPostPrepared;
 use Fenixthelord\FacebookAutomation\Models\FacebookPost;
 use Fenixthelord\FacebookAutomation\Services\FacebookContentGenerator;
+use Fenixthelord\FacebookAutomation\Support\SecretRedactor;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -83,7 +86,7 @@ class PrepareFacebookPostJob implements ShouldBeUnique, ShouldQueue
                 'generation_provider' => $content['provider'],
                 'generation_model' => $content['model'],
                 'generation_response_id' => $content['response_id'],
-                'generation_meta' => $content['meta'],
+                'generation_meta' => SecretRedactor::value($content['meta']),
                 'generated_at' => now(),
                 'error_message' => null,
             ]);
@@ -93,13 +96,13 @@ class PrepareFacebookPostJob implements ShouldBeUnique, ShouldQueue
             if ($post->auto_publish && ($post->scheduled_for === null || $post->scheduled_for->isPast())) {
                 PublishFacebookPostJob::dispatch($post->id);
             }
-        } catch (Throwable $e) {
+        } catch (Throwable $exception) {
             $post->update([
                 'status' => FacebookPost::STATUS_FAILED,
-                'error_message' => $e->getMessage(),
+                'error_message' => SecretRedactor::exception($exception),
             ]);
 
-            throw $e;
+            throw $exception;
         }
     }
 
@@ -107,7 +110,7 @@ class PrepareFacebookPostJob implements ShouldBeUnique, ShouldQueue
     {
         FacebookPost::query()->whereKey($this->facebookPostId)->update([
             'status' => FacebookPost::STATUS_FAILED,
-            'error_message' => $exception->getMessage(),
+            'error_message' => SecretRedactor::exception($exception),
         ]);
     }
 }

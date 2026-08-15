@@ -1,10 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Fenixthelord\FacebookAutomation\Services;
 
 use Fenixthelord\FacebookAutomation\Data\ProductData;
+use Fenixthelord\FacebookAutomation\Support\SecretRedactor;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
@@ -27,14 +31,17 @@ class FacebookContentGenerator
 
         try {
             return $this->generateWithOpenAi($product);
-        } catch (Throwable $e) {
-            report($e);
+        } catch (Throwable $exception) {
+            Log::warning('FACEBOOK_AUTOMATION_OPENAI_GENERATION_FAILED', [
+                'exception' => get_class($exception),
+                'error' => SecretRedactor::exception($exception),
+            ]);
 
             if (! $this->settings->bool('features.template_fallback', true)) {
-                throw $e;
+                throw $exception;
             }
 
-            return $this->fallback($product, $e->getMessage());
+            return $this->fallback($product, SecretRedactor::exception($exception));
         }
     }
 
@@ -45,7 +52,7 @@ class FacebookContentGenerator
         $timeout = max(10, (int) config('facebook-automation.openai.timeout', 60));
         $stylePrompt = trim((string) $this->settings->get(
             'content.style_prompt',
-            config('facebook-automation.content.style_prompt')
+            config('facebook-automation.content.style_prompt'),
         ));
 
         $systemPrompt = <<<PROMPT
@@ -82,7 +89,7 @@ PROMPT;
                         'role' => 'user',
                         'content' => json_encode(
                             $product->snapshot(),
-                            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT
+                            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT,
                         ),
                     ],
                 ],
@@ -137,10 +144,10 @@ PROMPT;
             'provider' => 'openai',
             'model' => $model,
             'response_id' => (string) ($payload['id'] ?? ''),
-            'meta' => [
+            'meta' => SecretRedactor::value([
                 'usage' => $payload['usage'] ?? null,
                 'status' => $payload['status'] ?? null,
-            ],
+            ]),
         ];
     }
 
@@ -187,7 +194,7 @@ PROMPT;
             $privateReply,
             (string) $this->settings->get(
                 'content.public_reply_template',
-                config('facebook-automation.content.public_reply_template')
+                config('facebook-automation.content.public_reply_template'),
             ),
             $product,
         );
@@ -199,7 +206,7 @@ PROMPT;
             'provider' => 'template',
             'model' => null,
             'response_id' => null,
-            'meta' => ['generation_error' => $generationError],
+            'meta' => ['generation_error' => $generationError === null ? null : SecretRedactor::redact($generationError)],
         ];
     }
 

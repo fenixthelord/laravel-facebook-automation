@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Fenixthelord\FacebookAutomation\Jobs;
 
 use Fenixthelord\FacebookAutomation\Events\FacebookPostPublished;
@@ -7,6 +9,7 @@ use Fenixthelord\FacebookAutomation\Models\FacebookAutoReply;
 use Fenixthelord\FacebookAutomation\Models\FacebookPost;
 use Fenixthelord\FacebookAutomation\Services\FacebookPublisher;
 use Fenixthelord\FacebookAutomation\Services\SettingsRepository;
+use Fenixthelord\FacebookAutomation\Support\SecretRedactor;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -77,7 +80,7 @@ class PublishFacebookPostJob implements ShouldBeUnique, ShouldQueue
                 'status' => FacebookPost::STATUS_PUBLISHED,
                 'facebook_post_id' => (string) $result['facebook_post_id'],
                 'facebook_permalink_url' => filled($result['permalink_url'] ?? null) ? (string) $result['permalink_url'] : null,
-                'meta_response' => $result,
+                'meta_response' => SecretRedactor::value($result),
                 'published_at' => now(),
                 'error_message' => null,
             ]);
@@ -86,14 +89,14 @@ class PublishFacebookPostJob implements ShouldBeUnique, ShouldQueue
             $this->ensureAutoReply($post, $settings);
             PostFacebookLinkCommentJob::dispatch($post->id);
             event(new FacebookPostPublished($post->fresh()));
-        } catch (Throwable $e) {
+        } catch (Throwable $exception) {
             $post->refresh();
             $post->update([
                 'status' => $post->facebook_post_id ? FacebookPost::STATUS_PUBLISHED : FacebookPost::STATUS_FAILED,
-                'error_message' => $e->getMessage(),
+                'error_message' => SecretRedactor::exception($exception),
             ]);
 
-            throw $e;
+            throw $exception;
         }
     }
 
@@ -104,7 +107,7 @@ class PublishFacebookPostJob implements ShouldBeUnique, ShouldQueue
         if ($post) {
             $post->update([
                 'status' => $post->facebook_post_id ? FacebookPost::STATUS_PUBLISHED : FacebookPost::STATUS_FAILED,
-                'error_message' => $exception->getMessage(),
+                'error_message' => SecretRedactor::exception($exception),
             ]);
         }
     }

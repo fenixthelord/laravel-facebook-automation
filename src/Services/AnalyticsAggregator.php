@@ -8,25 +8,26 @@ use Carbon\Carbon;
 use Fenixthelord\FacebookAutomation\Models\FacebookAnalyticsInsight;
 use Fenixthelord\FacebookAutomation\Models\FacebookAnalyticsPage;
 use Fenixthelord\FacebookAutomation\Models\FacebookAnalyticsPost;
-use Illuminate\Support\Facades\Log;
+use Fenixthelord\FacebookAutomation\Support\SecretRedactor;
+use Illuminate\Support\Collection;
 
 class AnalyticsAggregator
 {
     public function __construct(
-        protected FacebookAnalyticsGraphService $graphService
+        protected FacebookAnalyticsGraphService $graphService,
     ) {}
 
     public function syncPage(FacebookAnalyticsPage $page): void
     {
         $info = $this->graphService->getPageInfo($page->page_id, $page->access_token);
 
-        if ($info !== null) {
-            $page->update([
-                'name' => $info['name'] ?? $page->name,
-                'category' => $info['category'] ?? $page->category,
-                'followers_count' => $info['followers_count'] ?? $page->followers_count,
-            ]);
-        }
+        $page->update([
+            'name' => $info['name'] ?? $page->name,
+            'category' => $info['category'] ?? $page->category,
+            'followers_count' => array_key_exists('followers_count', $info)
+                ? (int) $info['followers_count']
+                : $page->followers_count,
+        ]);
 
         $this->syncPosts($page);
         $this->syncInsights($page);
@@ -34,104 +35,102 @@ class AnalyticsAggregator
 
     protected function syncPosts(FacebookAnalyticsPage $page): void
     {
-        $limit = (int) config('facebook-automation.analytics.sync.posts_limit', 50);
+        $limit = max(1, (int) config('facebook-automation.analytics.sync.posts_limit', 50));
         $posts = $this->graphService->getPagePosts($page->page_id, $page->access_token, $limit);
 
         foreach ($posts as $postData) {
+            if (! isset($postData['id'])) {
+                continue;
+            }
+
             $insights = collect($postData['insights']['data'] ?? [])->keyBy('name');
-            $reactionsTotal = $postData['reactions']['summary']['total_count'] ?? 0;
-            $likesTotal = $postData['likes']['summary']['total_count'] ?? 0;
+            $attributes = [
+                'page_id' => $page->id,
+                'content' => $postData['message'] ?? null,
+                'published_at' => $postData['created_time'] ?? null,
+                'synced_at' => now(),
+                'raw_data' => SecretRedactor::value($postData),
+            ];
 
-            FacebookAnalyticsPost::updateOrCreate(
-                ['post_id' => $postData['id']],
-                [
-                    'page_id' => $page->id,
-                    'content' => $postData['message'] ?? null,
-                    'published_at' => $postData['created_time'] ?? null,
-                    'synced_at' => now(),
+            $this->putScalarIfPresent($attributes, 'likes_count', data_get($postData, 'likes.summary.total_count'));
+            $this->putScalarIfPresent($attributes, 'reactions_count', data_get($postData, 'reactions.summary.total_count'));
+            $this->putScalarIfPresent($attributes, 'comments_count', data_get($postData, 'comments.summary.total_count'));
+            $this->putScalarIfPresent($attributes, 'shares_count', data_get($postData, 'shares.count'));
 
-                    'likes_count' => $likesTotal,
-                    'love_count' => 0,
-                    'wow_count' => 0,
-                    'haha_count' => 0,
-                    'sad_count' => 0,
-                    'angry_count' => 0,
+            $this->putMetricIfPresent($attributes, 'media_viewers_count', $insights, 'post_total_media_view_unique');
+            $this->putMetricIfPresent($attributes, 'media_views_count', $insights, 'post_media_view');
+            $this->putMetricIfPresent($attributes, 'meta_engagements_count', $insights, 'post_engagements');
+            $this->putMetricIfPresent($attributes, 'clicks_count', $insights, 'post_clicks');
+            $this->putMetricIfPresent($attributes, 'reach_count', $insights, 'post_reach');
+            $this->putMetricIfPresent($attributes, 'reach_count', $insights, 'post_impressions_unique', overwrite: false);
+            $this->putMetricIfPresent($attributes, 'impressions_count', $insights, 'post_impressions');
 
-                    'comments_count' => $postData['comments']['summary']['total_count'] ?? 0,
-                    'shares_count' => $postData['shares']['count'] ?? 0,
-
-                    'reach_count' => (int) (
-                        $insights->get('post_reach')['values'][0]['value']
-                        ?? $insights->get('post_impressions_unique')['values'][0]['value']
-                        ?? 0
-                    ),
-                    'impressions_count' => (int) (
-                        $insights->get('post_impressions')['values'][0]['value'] ?? 0
-                    ),
-                    'clicks_count' => (int) (
-                        $insights->get('post_clicks')['values'][0]['value'] ?? 0
-                    ),
-
-                    'raw_data' => $this->sanitizeRawData($postData),
-                ]
+            FacebookAnalyticsPost::query()->updateOrCreate(
+                ['post_id' => (string) $postData['id']],
+                $attributes,
             );
         }
     }
 
     protected function syncInsights(FacebookAnalyticsPage $page): void
     {
-        $days = (int) config('facebook-automation.analytics.sync.insights_days', 30);
-        $since = Carbon::now()->subDays($days)->format('Y-m-d');
-        $until = Carbon::now()->format('Y-m-d');
+        $days = max(1, min(365, (int) config('facebook-automation.analytics.sync.insights_days', 30)));
+        $since = Carbon::today()->subDays($days)->format('Y-m-d');
+        $until = Carbon::today()->format('Y-m-d');
 
         $insights = $this->graphService->getPageInsights(
             $page->page_id,
             $page->access_token,
             'day',
             $since,
-            $until
+            $until,
         );
-
-        if (empty($insights)) {
-            Log::warning('Analytics sync: empty insights response, skipping insight sync', [
-                'page_id' => $page->page_id,
-            ]);
-
-            return;
-        }
 
         $postsByDate = $page->posts()
             ->whereNotNull('published_at')
-            ->where('published_at', '>=', Carbon::now()->subDays($days))
+            ->where('published_at', '>=', Carbon::today()->subDays($days))
             ->get()
-            ->groupBy(fn ($post) => $post->published_at->format('Y-m-d'))
-            ->map(fn ($group) => $group->count())
-            ->toArray();
+            ->groupBy(fn (FacebookAnalyticsPost $post): string => $post->published_at->format('Y-m-d'))
+            ->map(fn (Collection $group): int => $group->count());
 
         foreach ($insights as $insight) {
-            $metricName = $insight['name'];
+            if (! is_array($insight)) {
+                continue;
+            }
 
-            foreach ($insight['values'] as $value) {
+            $metricName = trim((string) ($insight['name'] ?? ''));
+            $values = is_array($insight['values'] ?? null) ? $insight['values'] : [];
+
+            foreach ($values as $value) {
+                if (! is_array($value) || ! isset($value['end_time'])) {
+                    continue;
+                }
+
                 $date = Carbon::parse($value['end_time'])->format('Y-m-d');
-
-                $record = FacebookAnalyticsInsight::firstOrNew([
+                $record = FacebookAnalyticsInsight::query()->firstOrNew([
                     'page_id' => $page->id,
                     'date' => $date,
                 ]);
 
+                $rawValue = $value['value'] ?? null;
+
                 match ($metricName) {
-                    'page_new_likes' => $record->new_followers = (int) ($value['value'] ?? 0),
-                    'page_impressions_unique' => $record->total_reach = (int) ($value['value'] ?? 0),
-                    'page_impressions' => $record->total_impressions = (int) ($value['value'] ?? 0),
-                    'page_post_engagements' => $record->total_engagement = (int) ($value['value'] ?? 0),
-                    'page_messages_received' => $record->messages_received = (int) ($value['value'] ?? 0),
-                    'page_messages_replied' => $record->messages_replied = (int) ($value['value'] ?? 0),
-                    'page_response_rate' => $record->response_rate = (float) ($value['value'] ?? 0),
-                    'page_response_time' => $record->avg_response_time = round((($value['value'] ?? 0) / 60), 2),
+                    'page_daily_follows_unique' => $record->new_followers = $this->numericInt($rawValue),
+                    'page_total_media_view_unique' => $record->total_media_viewers = $this->numericInt($rawValue),
+                    'page_media_view' => $record->total_media_views = $this->numericInt($rawValue),
+                    'page_impressions_unique' => $record->total_reach = $this->numericInt($rawValue),
+                    'page_impressions' => $record->total_impressions = $this->numericInt($rawValue),
+                    'page_post_engagements' => $record->total_engagement = $this->numericInt($rawValue),
+                    'page_messages_received' => $record->messages_received = $this->numericInt($rawValue),
+                    'page_messages_replied' => $record->messages_replied = $this->numericInt($rawValue),
+                    'page_response_rate' => $record->response_rate = $this->numericFloat($rawValue),
+                    'page_response_time' => $record->avg_response_time = $this->numericFloat($rawValue) === null
+                        ? null
+                        : round(((float) $rawValue) / 60, 2),
                     default => null,
                 };
 
-                $record->posts_published = $postsByDate[$date] ?? 0;
+                $record->posts_published = (int) ($postsByDate[$date] ?? 0);
                 $record->save();
             }
         }
@@ -139,6 +138,7 @@ class AnalyticsAggregator
 
     public function getDashboardStats(FacebookAnalyticsPage $page, int $days = 30): array
     {
+        $days = max(1, min(365, $days));
         $since = Carbon::now()->subDays($days);
         $sinceDate = $since->format('Y-m-d');
 
@@ -150,39 +150,86 @@ class AnalyticsAggregator
             ->where('date', '>=', $sinceDate)
             ->get();
 
-        $totalReach = $posts->sum('reach_count');
-        $totalEngagements = $posts->sum(fn ($p) => $p->totalReactions() + $p->comments_count + $p->shares_count);
-        $weightedEngagementRate = $totalReach > 0
-            ? round(($totalEngagements / $totalReach) * 100, 2)
+        $postAudience = (int) $posts->sum(fn (FacebookAnalyticsPost $post): int => $post->audienceCount());
+        $calculatedEngagements = (int) $posts->sum(fn (FacebookAnalyticsPost $post): int => $post->calculatedEngagements());
+        $weightedEngagementRate = $postAudience > 0
+            ? round(($calculatedEngagements / $postAudience) * 100, 2)
             : 0.0;
 
+        $audienceVolume = (int) $insights->sum(fn (FacebookAnalyticsInsight $insight): int => $insight->audienceCount());
+        $mediaViewersVolume = (int) $insights->sum('total_media_viewers');
+        $legacyReachVolume = (int) $insights->sum('total_reach');
+
         $topPosts = $posts
-            ->sortByDesc(fn (FacebookAnalyticsPost $post) => $post->engagementRate())
+            ->sortByDesc(fn (FacebookAnalyticsPost $post): float => $post->engagementRate())
             ->take(5)
             ->values();
 
         return [
             'total_posts' => $posts->count(),
-            'total_reach' => $insights->sum('total_reach'),
-            'total_impressions' => $insights->sum('total_impressions'),
-            'total_engagement' => $insights->sum('total_engagement'),
+            'audience_volume' => $audienceVolume,
+            'total_media_viewers' => $mediaViewersVolume,
+            'total_media_views' => (int) $insights->sum('total_media_views'),
+            'total_reach' => $legacyReachVolume,
+            'total_impressions' => (int) $insights->sum('total_impressions'),
+            'total_engagement' => $calculatedEngagements,
+            'meta_engagement' => (int) $insights->sum('total_engagement'),
             'avg_engagement_rate' => $weightedEngagementRate,
-            'total_likes' => $posts->sum('likes_count'),
-            'total_comments' => $posts->sum('comments_count'),
-            'total_shares' => $posts->sum('shares_count'),
-            'total_reactions' => $posts->sum(fn ($p) => $p->totalReactions()),
-            'response_rate' => round($insights->avg('response_rate') ?? 0, 2),
-            'avg_response_time' => round($insights->avg('avg_response_time') ?? 0, 2),
-            'followers_growth' => $insights->sum('new_followers'),
+            'total_likes' => (int) $posts->sum('likes_count'),
+            'total_comments' => (int) $posts->sum('comments_count'),
+            'total_shares' => (int) $posts->sum('shares_count'),
+            'total_clicks' => (int) $posts->sum('clicks_count'),
+            'total_reactions' => (int) $posts->sum(fn (FacebookAnalyticsPost $post): int => $post->totalReactions()),
+            'response_rate' => round((float) ($insights->avg('response_rate') ?? 0), 2),
+            'avg_response_time' => round((float) ($insights->avg('avg_response_time') ?? 0), 2),
+            'followers_growth' => (int) $insights->sum('new_followers'),
             'top_posts' => $topPosts,
             'daily_insights' => $insights->sortBy('date')->values(),
         ];
     }
 
-    protected function sanitizeRawData(array $data): array
+    protected function putScalarIfPresent(array &$attributes, string $attribute, mixed $value): void
     {
-        unset($data['access_token']);
+        $numeric = $this->numericInt($value);
 
-        return $data;
+        if ($numeric !== null) {
+            $attributes[$attribute] = $numeric;
+        }
+    }
+
+    protected function putMetricIfPresent(
+        array &$attributes,
+        string $attribute,
+        Collection $insights,
+        string $metric,
+        bool $overwrite = true,
+    ): void
+    {
+        if (! $overwrite && array_key_exists($attribute, $attributes)) {
+            return;
+        }
+
+        $metricData = $insights->get($metric);
+
+        if (! is_array($metricData)) {
+            return;
+        }
+
+        $value = data_get($metricData, 'values.0.value');
+        $numeric = $this->numericInt($value);
+
+        if ($numeric !== null) {
+            $attributes[$attribute] = $numeric;
+        }
+    }
+
+    protected function numericInt(mixed $value): ?int
+    {
+        return is_numeric($value) ? max(0, (int) $value) : null;
+    }
+
+    protected function numericFloat(mixed $value): ?float
+    {
+        return is_numeric($value) ? max(0.0, (float) $value) : null;
     }
 }

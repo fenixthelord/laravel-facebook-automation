@@ -1,11 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Fenixthelord\FacebookAutomation;
 
+use Fenixthelord\FacebookAutomation\Commands\CheckEngagementAlert;
 use Fenixthelord\FacebookAutomation\Commands\DoctorCommand;
+use Fenixthelord\FacebookAutomation\Commands\ExportAnalyticsCommand;
 use Fenixthelord\FacebookAutomation\Commands\InstallCommand;
 use Fenixthelord\FacebookAutomation\Commands\PrepareCommand;
 use Fenixthelord\FacebookAutomation\Commands\PublishDueCommand;
+use Fenixthelord\FacebookAutomation\Commands\SyncFacebookAnalyticsCommand;
 use Fenixthelord\FacebookAutomation\Contracts\ProductProvider;
 use Fenixthelord\FacebookAutomation\Services\DefaultProductProvider;
 use Fenixthelord\FacebookAutomation\Services\FacebookAutomationManager;
@@ -15,9 +20,6 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\AboutCommand;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
-use Fenixthelord\FacebookAutomation\Commands\SyncFacebookAnalyticsCommand;
-use Fenixthelord\FacebookAutomation\Commands\ExportAnalyticsCommand;
-use Fenixthelord\FacebookAutomation\Commands\CheckEngagementAlert;
 
 class FacebookAutomationServiceProvider extends PackageServiceProvider
 {
@@ -74,20 +76,45 @@ class FacebookAutomationServiceProvider extends PackageServiceProvider
             'Graph version' => (string) config('facebook-automation.graph.version'),
             'Queue' => (string) config('facebook-automation.queue.name'),
             'Filament' => config('facebook-automation.filament.enabled') ? 'enabled' : 'disabled',
+            'Analytics' => config('facebook-automation.analytics.enabled') ? 'enabled' : 'disabled',
         ]);
 
-        if ($this->app->runningInConsole() && config('facebook-automation.schedule.register', true)) {
-            $this->app->booted(function (): void {
-                $schedule = $this->app->make(Schedule::class);
-
-                $schedule->command('facebook-automation:prepare')
-                    ->everyMinute()
-                    ->withoutOverlapping(10);
-
-                $schedule->command('facebook-automation:publish-due')
-                    ->everyMinute()
-                    ->withoutOverlapping(10);
-            });
+        if (! $this->app->runningInConsole() || ! config('facebook-automation.schedule.register', true)) {
+            return;
         }
+
+        $this->app->booted(function (): void {
+            $schedule = $this->app->make(Schedule::class);
+            $timezone = (string) config('facebook-automation.schedule.timezone', config('app.timezone', 'UTC'));
+
+            $schedule->command('facebook-automation:prepare')
+                ->everyMinute()
+                ->timezone($timezone)
+                ->withoutOverlapping(10);
+
+            $schedule->command('facebook-automation:publish-due')
+                ->everyMinute()
+                ->timezone($timezone)
+                ->withoutOverlapping(10);
+
+            if (! config('facebook-automation.analytics.enabled', true)) {
+                return;
+            }
+
+            $syncSchedule = trim((string) config('facebook-automation.analytics.sync.schedule', '0 2 * * *'));
+            $alertSchedule = trim((string) config('facebook-automation.analytics.alerts.schedule', '0 9 * * *'));
+
+            $schedule->command('facebook-automation:analytics:sync')
+                ->cron($syncSchedule !== '' ? $syncSchedule : '0 2 * * *')
+                ->timezone($timezone)
+                ->withoutOverlapping(60);
+
+            if (config('facebook-automation.analytics.alerts.enabled', true)) {
+                $schedule->command('facebook-automation:check-alerts')
+                    ->cron($alertSchedule !== '' ? $alertSchedule : '0 9 * * *')
+                    ->timezone($timezone)
+                    ->withoutOverlapping(60);
+            }
+        });
     }
 }

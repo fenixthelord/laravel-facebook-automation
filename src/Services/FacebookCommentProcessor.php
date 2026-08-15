@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Fenixthelord\FacebookAutomation\Services;
 
 use Fenixthelord\FacebookAutomation\Events\FacebookReplySent;
 use Fenixthelord\FacebookAutomation\Models\FacebookAutoReply;
 use Fenixthelord\FacebookAutomation\Models\FacebookCommentReply;
+use Fenixthelord\FacebookAutomation\Support\SecretRedactor;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -96,30 +99,42 @@ class FacebookCommentProcessor
 
         if ($privateEnabled && $reply->private_sent_at === null) {
             try {
-                $responses['private_reply'] = $this->replyService->sendPrivateReply($commentId, $privateMessage);
+                $responses['private_reply'] = SecretRedactor::value(
+                    $this->replyService->sendPrivateReply($commentId, $privateMessage),
+                );
                 $reply->update([
                     'status' => 'private_sent',
                     'meta_response' => $responses,
                     'private_sent_at' => now(),
                     'error_message' => null,
                 ]);
-            } catch (Throwable $e) {
-                $this->markFailed($reply, $e, 'private_reply', $responses);
-                throw $e;
+            } catch (Throwable $exception) {
+                $this->markFailed($reply, $exception, 'private_reply', $responses);
+
+                throw $exception;
             }
         }
 
         if ($publicEnabled && $reply->public_sent_at === null) {
             try {
-                $responses['public_reply'] = $this->replyService->sendPublicReply($commentId, $publicMessage);
+                $responses['public_reply'] = SecretRedactor::value(
+                    $this->replyService->sendPublicReply($commentId, $publicMessage),
+                );
                 $reply->update([
                     'meta_response' => $responses,
                     'public_sent_at' => now(),
                     'error_message' => null,
                 ]);
-            } catch (Throwable $e) {
-                $this->markFailed($reply, $e, 'public_reply', $responses, partial: $reply->private_sent_at !== null);
-                throw $e;
+            } catch (Throwable $exception) {
+                $this->markFailed(
+                    $reply,
+                    $exception,
+                    'public_reply',
+                    $responses,
+                    partial: $reply->private_sent_at !== null,
+                );
+
+                throw $exception;
             }
         }
 
@@ -142,19 +157,21 @@ class FacebookCommentProcessor
 
     private function markFailed(
         FacebookCommentReply $reply,
-        Throwable $e,
+        Throwable $exception,
         string $stage,
         array $responses,
         bool $partial = false,
-    ): void {
-        $response = $e instanceof RequestException ? $e->response : null;
+    ): void
+    {
+        $response = $exception instanceof RequestException ? $exception->response : null;
         $responses['failed_stage'] = $stage;
-        $responses['error_response'] = $response?->json();
+        $responses['error_response'] = SecretRedactor::value($response?->json());
+        $message = $response?->body() ?? $exception->getMessage();
 
         $reply->update([
             'status' => $partial ? 'partial' : 'failed',
-            'meta_response' => $responses,
-            'error_message' => $response?->body() ?? $e->getMessage(),
+            'meta_response' => SecretRedactor::value($responses),
+            'error_message' => SecretRedactor::redact($message),
         ]);
     }
 

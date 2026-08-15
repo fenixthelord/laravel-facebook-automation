@@ -1,8 +1,15 @@
 name: tests
 
 on:
-  push:
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -23,10 +30,37 @@ jobs:
           coverage: none
           tools: composer:v2
 
+      - name: Validate package metadata
+        run: composer validate --strict --no-check-lock
+
       - name: Select Laravel version
         run: composer require --no-update laravel/framework:${{ matrix.laravel }}
 
-      - run: composer install --prefer-dist --no-interaction
-      - run: composer validate --strict
-      - run: vendor/bin/pint --test
-      - run: vendor/bin/phpunit
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: PHP syntax
+        run: find src config database routes tests -type f \( -name '*.php' -o -name '*.stub' \) -print0 | xargs -0 -n1 php -l
+
+      - name: Package architecture guards
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -R --include='*.php' -nF 'App\Models\User' src config routes database tests; then
+            echo 'Package must not assume App\Models\User.' >&2
+            exit 1
+          fi
+          if grep -R --include='*.php' -n 'env(' src routes database tests; then
+            echo 'env() must only be used from config files.' >&2
+            exit 1
+          fi
+          if find . -path './vendor' -prune -o -type f \( -iname '*.zip' -o -iname '*.tar' -o -iname '*.tgz' -o -iname '*.tar.gz' \) -print | grep -q .; then
+            echo 'Archive artifacts must not be committed.' >&2
+            exit 1
+          fi
+
+      - name: Pint
+        run: vendor/bin/pint --test
+
+      - name: PHPUnit
+        run: vendor/bin/phpunit

@@ -1,431 +1,211 @@
 # Laravel Facebook Automation
 
-<p align="center">
-  <img src="https://img.shields.io/badge/PHP-8.3+-777BB4?style=flat&logo=php" alt="PHP 8.3+">
-  <img src="https://img.shields.io/badge/Laravel-12|13-FF2D20?style=flat&logo=laravel" alt="Laravel 12|13">
-  <img src="https://img.shields.io/badge/Filament-5-4F46E5?style=flat" alt="Filament 5">
-  <img src="https://img.shields.io/badge/Meta_Graph_API-v25.0-0668E1?style=flat&logo=facebook" alt="Meta Graph API">
-  <img src="https://img.shields.io/badge/OpenAI-Responses_API-412991?style=flat&logo=openai" alt="OpenAI">
-  <img src="https://img.shields.io/badge/version-0.2.0--beta-blue" alt="Version">
-</p>
+الإصدار المستهدف: `v0.2.0-beta.1`
 
-[English](README.md)
+حزمة Laravel لأتمتة Facebook Page مع Filament 5 وQueues وWebhooks موقعة وOpenAI اختياري وAnalytics وتنبيهات وتصدير PDF/Excel.
 
-بكج Laravel احترافي مع Filament 5 لأتمتة نشر المنتجات على صفحات Facebook، مزود بـ **لوحة تحليلات متكاملة** لتتبع الأداء ومقارنة الصفحات وتصدير التقارير.
+هذه نسخة Beta، لذلك يجب اختبارها على Page غير حرجة قبل تفعيل النشر التلقائي.
 
-يعدّ المنتجات تلقائياً، يولّد محتوى تسويقي آمن عبر OpenAI، ينشر الصور، يضع رابط المنتج في أول تعليق، يرد على الرسائل الخاصة، ويعالج Webhooks — والآن يقدم **تحليلات الأداء، التنبيهات الذكية، ومقارنة الصفحات**.
+[English documentation](README.md)
 
-> **الحالة:** إصدار تجريبي عام. ابدأ بوضع المراجعة وعلى صفحة اختبار قبل تفعيل النشر التلقائي الكامل.
+## المتطلبات
 
----
+- PHP `^8.3`
+- Laravel `^12.0|^13.0`
+- Filament `^5.0`
+- Meta App وصلاحيات Page اللازمة للميزات المفعلة
+- Queue worker
+- Laravel Scheduler عند تفعيل الجدولة
 
-## ✨ الجديد في الإصدار 0.2
-
-| الميزة | الوصف |
-|--------|-------|
-| 📊 **لوحة تحليلات** | لوحة Filament تفاعلية تعرض الوصول، التفاعل، معدل الرد، ونمو المتابعين. |
-| 📄 **تصدير PDF و Excel** | تصدير التقارير والمنشورات بضغطة زر. |
-| ⚖️ **مقارنة الصفحات** | مقارنة جانبية بين صفحتين على Facebook عبر 6 مؤشرات رئيسية. |
-| 🚨 **تنبيهات التفاعل** | تنبيهات تلقائية عبر البريد، Slack، وإشعارات Filament عند انخفاض معدل التفاعل أو الوصول. |
-| 📸 **تحليلات Instagram** *(قريباً في v0.3)* | مزامنة إحصائيات حساب Instagram Business مع Facebook. |
-
----
-
-## 🚀 الميزات
-
-### الأتمتة الأساسية
-- **اختيار منتج تلقائي** مع منع التكرار (فترة صلاحية قابلة للتعديل).
-- **تجهيز المنشور** قبل موعد النشر (افتراضياً بـ 30 دقيقة).
-- **وضع المراجعة** أو النشر التلقائي الكامل.
-- **توليد محتوى OpenAI** عبر Responses API.
-- **قالب احتياطي** يعمل محلياً عند غياب OpenAI أو فشل الطلب.
-- **سياسة المحتوى الآمن**: يحذف السعر والخصم والروابط من المنشور العام ويضعها في الرد الخاص فقط.
-- **رابط المنتج** في أول تعليق من الصفحة تلقائياً.
-- **Webhook موقّع** مع التحقق من `X-Hub-Signature-256`.
-- **ردود Messenger الخاصة** تُرسل عند أي تعليق من العميل.
-- **ردود عامة اختيارية** مع قواعد wildcard.
-- **Queue Jobs** مع إعادة المحاولة ومنع التكرار.
-
-### لوحة التحليلات
-- **دعم متعدد الصفحات** — تتبع ومقارنة عدة صفحات Facebook.
-- **مزامنة يومية** — الوصول، التفاعل، الرسائل، معدل الرد، نمو المتابعين.
-- **جدول المنشورات الأعلى أداءً** مع حساب معدل التفاعل.
-- **رسوم بيانية** لمدة 30 يوماً (الوصول مقابل التفاعل).
-- **تحليل سرعة الرد** مع تنبيهات عند تجاوز الهدف.
-- **جدولة المزامنة** عبر Laravel Scheduler (كل 6 ساعات).
-
-### التقارير والتنبيهات
-- **تقرير PDF** — تقرير منسق وقابل للطباعة يحتوي على الإحصائيات والتفاصيل اليومية.
-- **تصدير Excel** — ورقتان: الإحصائيات اليومية + قائمة المنشورات.
-- **مقارنة الصفحات** — اختر الصفحة أ والصفحة ب، وحدد الفترة (7/30/90 يوماً)، واعرف الفائز لكل مؤشر.
-- **تنبيهات ذكية** — عتبات قابلة للتعديل لمعدل التفاعل وانخفاض الوصول. تُرسل عبر:
-  - إشعارات Filament (الجرس)
-  - البريد الإلكتروني
-  - Slack webhook
-
-### لوحة Filament
-- **لوحة التحليلات** — نظرة شاملة مرئية على كل المؤشرات.
-- **صفحات التحليلات** — إدارة صفحات Facebook المتصلة للمزامنة.
-- **منشورات المنتجات** — مراجعة وتعديل واعتماد المنشورات المجدولة.
-- **الردود التلقائية** — إدارة قواعد الرد والمحفزات.
-- **سجل الردود** — مراجعة كل الردود المرسلة.
-- **الإعدادات** — مفاتيح الميزات، المنطقة الزمنية، أوقات الجدولة.
-
----
-
-## 📋 المتطلبات
-
-- PHP 8.3 أو أحدث
-- Laravel 12 أو 13
-- Filament 5
-- Queue تعمل بقاعدة بيانات في الإنتاج
-- Meta App متصلة بصفحة Facebook
-- للتقارير: `maatwebsite/excel` و `barryvdh/laravel-dompdf`
-
----
-
-## 📦 التثبيت
+## التثبيت
 
 ```bash
 composer require fenixthelord/laravel-facebook-automation:^0.2@beta
-```
-
-شغّل المثبت:
-
-```bash
 php artisan facebook-automation:install --migrate
 ```
 
-لبنية منتجات غير تقليدية، انشر ملف Provider جاهز للتعديل:
+## الإعدادات
 
-```bash
-php artisan facebook-automation:install --migrate --provider
-```
-
-يُكتشف مزود الخدمة تلقائياً من Laravel.
-
----
-
-## ⚙️ متغيرات البيئة
-
-أضف هذه القيم إلى `.env`:
+`config/facebook-automation.php` هو مصدر الإعدادات الوحيد، و`env()` مستخدم داخل config فقط.
 
 ```env
-# الأساسية
-FACEBOOK_AUTOMATION_ENABLED=true
-
 FACEBOOK_APP_ID=
 FACEBOOK_APP_SECRET=
 FACEBOOK_PAGE_ID=
 FACEBOOK_PAGE_ACCESS_TOKEN=
 FACEBOOK_VERIFY_TOKEN=
 FACEBOOK_GRAPH_VERSION=v25.0
-
-FACEBOOK_AUTOMATION_MODE=review
-FACEBOOK_AUTOMATION_TIMEZONE=Asia/Damascus
-FACEBOOK_AUTOMATION_TIMES=09:00,12:00,15:00,18:00,21:00
-FACEBOOK_AUTOMATION_PREPARE_MINUTES=30
-FACEBOOK_AUTOMATION_GRACE_MINUTES=15
-FACEBOOK_AUTOMATION_REPEAT_DAYS=30
-FACEBOOK_AUTOMATION_MAX_IMAGES=4
-FACEBOOK_AUTOMATION_QUEUE=facebook
-FACEBOOK_AUTOMATION_FILAMENT_PANELS=admin
-
-# OpenAI
-OPENAI_API_KEY=
-OPENAI_MODEL=gpt-5-mini
-
-# تنبيهات التحليلات (اختياري)
-FACEBOOK_AUTOMATION_ALERT_EMAIL=admin@yourstore.com
-FACEBOOK_AUTOMATION_SLACK_WEBHOOK=https://hooks.slack.com/services/...
+FACEBOOK_AUTOMATION_REGISTER_SCHEDULE=true
+FACEBOOK_AUTOMATION_TIMEZONE=UTC
 ```
 
-امسح الكاش:
+لا تحفظ Meta tokens أو App Secret أو OpenAI key أو Slack webhook داخل Git.
 
-```bash
-php artisan optimize:clear
-php artisan queue:restart
-```
+## ربط المنتجات
 
----
+الـ Product model قابل للتغيير عبر `facebook-automation.products` أو عبر implementation لـ `Contracts\ProductProvider`.
 
-## 📊 إعداد التحليلات
+الحزمة لا تفترض وجود `App\Models\User`.
 
-### 1. إضافة صفحة Facebook للتحليلات
+## Webhook
 
-انتقل إلى **Filament → Facebook Automation → صفحات التحليلات → إنشاء**.
-
-| الحقل | الوصف |
-|-------|-------|
-| `page_id` | الرقم التعريفي لصفحة Facebook |
-| `name` | الاسم الظاهر |
-| `access_token` | Page Access Token من Meta Developer |
-| `is_active` | تفعيل/تعطيل المزامنة |
-
-### 2. مزامنة البيانات
-
-```bash
-# مزامنة كل الصفحات النشطة
-php artisan facebook-automation:analytics:sync
-
-# مزامنة صفحة محددة
-php artisan facebook-automation:analytics:sync --page=123456789
-```
-
-### 3. جدولة المزامنة التلقائية
-
-في `app/Console/Kernel.php`:
-
-```php
-$schedule->command('facebook-automation:analytics:sync')->everySixHours();
-$schedule->command('facebook-automation:analytics:check-alerts')->dailyAt('09:00');
-```
-
-### 4. تصدير التقارير
-
-```bash
-# تقرير PDF
-php artisan facebook-automation:analytics:export --page=123456 --days=30 --format=pdf
-
-# Excel إحصائيات
-php artisan facebook-automation:analytics:export --page=123456 --days=30 --format=excel
-
-# Excel منشورات
-php artisan facebook-automation:analytics:export --page=123456 --days=30 --format=posts-excel
-```
-
-يمكنك أيضاً التصدير مباشرةً من جدول **صفحات التحليلات** في Filament عبر أزرار الإجراءات.
-
----
-
-## 🔐 صلاحيات Meta
-
-الصلاحيات الفعلية تعتمد على Use Case وحالة App Review. البكج يحتاج عادةً:
-
-```text
-pages_show_list
-pages_read_engagement
-pages_manage_metadata
-pages_manage_posts
-pages_manage_engagement
-pages_messaging
-```
-
-للتحليلات، أضف أيضاً:
-
-```text
-read_insights
-```
-
-لا تضع أي Token داخل Git أو README أو الصور.
-
----
-
-## 🌐 Webhook
-
-المسار المسجل:
+المسار الافتراضي:
 
 ```text
 GET|POST /facebook-automation/webhook
 ```
 
-رابط Callback الافتراضي:
-
-```text
-https://your-domain.test/facebook-automation/webhook
-```
-
-استخدم نفس قيمة `FACEBOOK_VERIFY_TOKEN` داخل إعدادات Meta.
-
-اشترك في حقل `feed` لاستقبال أحداث التعليقات.
-
-التحقق من التوقيع يستخدم `X-Hub-Signature-256` و `FACEBOOK_APP_SECRET`، وهو مفعّل افتراضياً.
-
----
-
-## ⚡ تشغيل Queue
-
-Worker دائم:
-
-```bash
-php artisan queue:work \
-  --queue=facebook,default \
-  --sleep=2 \
-  --tries=3 \
-  --timeout=180
-```
-
-مثال Supervisor:
-
-```ini
-[program:facebook-automation]
-process_name=%(program_name)s_%(process_num)02d
-command=php /var/www/app/artisan queue:work --queue=facebook,default --sleep=2 --tries=3 --timeout=180
-user=www-data
-numprocs=1
-autostart=true
-autorestart=true
-stopasgroup=true
-killasgroup=true
-redirect_stderr=true
-stdout_logfile=/var/www/app/storage/logs/facebook-automation-worker.log
-stopwaitsecs=3600
-```
-
----
-
-## 📅 الجدولة
-
-البكج يسجل هذه الأوامر تلقائياً:
-
-```text
-facebook-automation:prepare
-facebook-automation:publish-due
-```
-
-تشتغل كل دقيقة عندما:
-
-```php
-'facebook-automation.schedule.register' => true
-```
-
-مثال لوقت النشر `10:00` ومدة التجهيز `30` دقيقة:
-
-```text
-09:30 اختيار المنتج وتوليد المحتوى
-09:30 ظهور المنشور في Filament للمراجعة
-10:00 نشر آخر نسخة محفوظة
-10:00 نشر رابط المنتج في أول تعليق
-```
-
----
-
-## 🎛️ لوحة Filament
-
-البكج يسجل نفسه تلقائياً في Panel باسم `admin`:
-
-```text
-Facebook Automation
-├── 📊 لوحة التحليلات
-├── 🌐 صفحات التحليلات
-├── 📝 منشورات المنتجات
-├── 💬 الردود التلقائية
-├── 📜 سجل الردود
-└── ⚙️ الإعدادات
-```
-
-للتسجيل اليدوي، عطّل التسجيل التلقائي:
+GET يتحقق من verify token. POST يتحقق افتراضيًا من `X-Hub-Signature-256` بواسطة HMAC SHA-256 فوق raw request body قبل تحليل JSON.
 
 ```env
-FACEBOOK_AUTOMATION_FILAMENT=false
+FACEBOOK_VALIDATE_WEBHOOK_SIGNATURE=true
+FACEBOOK_WEBHOOK_IDEMPOTENCY_TTL=86400
 ```
 
-ثم داخل Panel Provider:
+Signature المفقودة أو الخاطئة ترفض. JSON المشوه يرفض. تكرار comment event يمنع بمفتاح cache ذري، والـ queued job نفسه unique كطبقة حماية إضافية.
 
-```php
-use Fenixthelord\FacebookAutomation\FacebookAutomationPlugin;
-
-public function panel(\Filament\Panel $panel): \Filament\Panel
-{
-    return $panel->plugin(FacebookAutomationPlugin::make());
-}
-```
-
----
-
-## 📦 ربط جدول المنتجات
-
-انظر [README.md](README.md) للتفاصيل الكاملة حول ربط نموذج المنتجات (Option A: Config-only, Option B: Custom Provider).
-
----
-
-## 🔔 إعداد التنبيهات
-
-التنبيهات تُضبط في `config/facebook-automation.php`:
-
-```php
-'analytics' => [
-    'alerts' => [
-        'enabled' => true,
-        'engagement_rate_threshold' => 2.0,   // تنبيه إذا < 2%
-        'reach_drop_threshold' => 30,          // تنبيه إذا انخفاض > 30%
-        'notify_email' => env('FACEBOOK_AUTOMATION_ALERT_EMAIL'),
-        'notify_slack_webhook' => env('FACEBOOK_AUTOMATION_SLACK_WEBHOOK'),
-    ],
-],
-```
-
-عند التفعيل، تُرسل التنبيهات عبر:
-- **إشعارات Filament** — تظهر في أيقونة الجرس باللوحة.
-- **البريد الإلكتروني** — بريد HTML منسق بتفاصيل التنبيه.
-- **Slack** — رسالة فورية إلى webhook المُضبوط.
-
----
-
-## 🛠️ الأوامر
-
-| الأمر | الوصف |
-|-------|-------|
-| `facebook-automation:doctor --facebook` | فحص صحة التثبيت |
-| `facebook-automation:prepare` | تجهيز المنشورات المستحقة |
-| `facebook-automation:prepare --force --product=123` | تجهيز منتج محدد |
-| `facebook-automation:publish-due` | نشر المنشورات التي حان موعدها |
-| `facebook-automation:analytics:sync` | مزامنة بيانات التحليلات من Facebook API |
-| `facebook-automation:analytics:sync --page=123` | مزامنة صفحة محددة |
-| `facebook-automation:analytics:export --page=123 --format=pdf` | تصدير PDF |
-| `facebook-automation:analytics:export --page=123 --format=excel` | تصدير Excel |
-| `facebook-automation:analytics:check-alerts` | فحص وإرسال تنبيهات التفاعل |
-
----
-
-## 📊 عناصر لوحة التحليلات
-
-| العنصر | الوصف |
-|--------|-------|
-| **اختيار الصفحة** | قائمة منسدلة لاختيار الصفحة المُحللة |
-| **نظرة عامة** | 6 بطاقات: المنشورات، الوصول، معدل التفاعل، الإعجابات، معدل الرد، نمو المتابعين |
-| **رسم بياني** | مخطط خطي لمدة 30 يوماً (الوصول مقابل التفاعل) |
-| **الأعلى أداءً** | جدول المنشورات الأعلى تفاعلاً مع النسبة |
-| **معدل الرد** | الرسائل المستلمة، المردود عليها، ومتوسط وقت الرد |
-| **النشاط الأخير** | آخر 5 منشورات مع إحصائيات سريعة |
-| **مقارنة الصفحات** | مقارنة جانبية بين صفحتين (7/30/90 يوماً) |
-
----
-
-## 🧪 الاختبار
+## Queue
 
 ```bash
-composer install
-composer check
+php artisan queue:work --queue=facebook,default --sleep=2 --tries=3 --timeout=180
 ```
 
-يستخدم Testbench.
+Jobs الأساسية تحتوي `tries` و`backoff` و`timeout` وuniqueness. كما يتم فحص remote IDs المخزنة قبل إعادة بعض العمليات الخارجية.
 
----
+لا يمكن ضمان exactly-once بصورة مطلقة إذا نجح remote write ثم انهار worker قبل حفظ remote ID محليًا.
 
-## 🚀 نشر البكج
+## Scheduler
 
-انظر [PUBLISHING.md](PUBLISHING.md) للتعليمات الكاملة.
+عند تفعيل `FACEBOOK_AUTOMATION_REGISTER_SCHEDULE` تسجل الحزمة:
 
-إصدار Beta:
+- `facebook-automation:prepare` كل دقيقة؛
+- `facebook-automation:publish-due` كل دقيقة؛
+- `facebook-automation:analytics:sync` حسب `FACEBOOK_AUTOMATION_ANALYTICS_SCHEDULE`؛
+- `facebook-automation:check-alerts` حسب `FACEBOOK_AUTOMATION_ALERTS_SCHEDULE`.
+
+كلها تستخدم `FACEBOOK_AUTOMATION_TIMEZONE`.
+
+## Analytics
+
+أنشئ Analytics Page داخل Filament وأدخل Page ID والاسم وPage Access Token و`is_active`. الـ token يستخدم encrypted Eloquent cast قبل التخزين.
 
 ```bash
-git tag -a v0.2.0-beta.1 -m "Analytics Suite Release"
-git push origin v0.2.0-beta.1
+php artisan facebook-automation:analytics:sync
+php artisan facebook-automation:analytics:sync --page=123456789
 ```
 
----
+فشل API الحقيقي لا يتحول إلى بيانات فارغة ناجحة. يكمل command الصفحات الأخرى ويعيد failure exit code إذا فشلت أي صفحة.
 
-## 🔒 الأمان
+## تعريف Metrics
 
-- احفظ كل الأسرار في `.env`.
-- لا تطبع التوكنات في الـ Logs.
-- غيّر أي توكن ظهر في صورة أو commit.
-- أبقِ التحقق من توقيع الـ Webhook مفعّلاً.
-- أعطِ توكن Meta الصلاحيات المطلوبة فقط.
+الحزمة تفصل المقاييس الحالية عن المقاييس القديمة:
 
----
+| الحقل | المعنى |
+|---|---|
+| Media Viewers | الجمهور unique الحالي عندما يتوفر: `page_total_media_view_unique` / `post_total_media_view_unique`. |
+| Media Views | عدد المشاهدات الحالي: `page_media_view` / `post_media_view`. |
+| Legacy Reach | Reach تاريخي فقط ولا يملأ من Views أو Impressions. |
+| Legacy Impressions | Impressions تاريخية فقط. |
+| Calculated Engagement | reactions + comments + shares + clicks. |
+| Post Engagement Rate | `Calculated Engagement / unique post audience * 100`. يستخدم Media Viewers أولًا ثم Legacy Reach كـ fallback. |
+| Meta Engagement | قيمة Meta منفصلة عن الحساب الداخلي. |
+| New Followers | `page_daily_follows_unique` عند توفرها. |
+| Messaging Response Rate | خاص بالرسائل فقط ولا يستخدم كـ Engagement. |
 
-## 📄 الترخيص
+Missing metric تبقى `null` ولا تتحول بصمت إلى صفر. أما الصفر الذي تعيده Meta فعليًا فيبقى صفرًا.
 
-MIT. انظر [LICENSE](LICENSE).
+`Audience Volume` في الـ Dashboard هو مجموع قيم الجمهور unique اليومية المتزامنة، وليس عدد أشخاص unique موحدًا عبر كامل الفترة.
+
+## Graph API
+
+كل الطلبات تستخدم فقط:
+
+```php
+config('facebook-automation.graph.version')
+```
+
+التنفيذ يحتوي:
+
+- قائمة Metrics قابلة للضبط؛
+- Page Insight request لكل metric حتى لا تسقط metric غير مدعومة بقية البيانات؛
+- retry محدود لأخطاء connection و429 و5xx محددة؛
+- عدم retry لأخطاء auth/permissions؛
+- `Retry-After` ضمن حد أقصى؛
+- pagination محدودة مع cycle detection؛
+- قبول next URL فقط من HTTPS `graph.facebook.com`؛
+- كشف malformed JSON؛
+- exceptions حقيقية بدل `[]` عند فشل API؛
+- redaction للأسرار في logs والأخطاء المخزنة.
+
+## التنبيهات
+
+```env
+FACEBOOK_AUTOMATION_ALERTS_ENABLED=true
+FACEBOOK_AUTOMATION_ALERTS_SCHEDULE=0 9 * * *
+FACEBOOK_AUTOMATION_ENGAGEMENT_THRESHOLD=2.0
+FACEBOOK_AUTOMATION_REACH_DROP_THRESHOLD=30
+FACEBOOK_AUTOMATION_ALERT_EMAIL=
+FACEBOOK_AUTOMATION_SLACK_WEBHOOK=
+```
+
+Engagement alert يحسب آخر 7 أيام مكتملة من المنشورات بنفس صيغة الـ Dashboard. Audience-drop يقارن آخر 7 أيام مكتملة مع الأيام السبعة المكتملة التي قبلها مباشرة، بدون تداخل.
+
+البريد يستخدم Laravel on-demand Notification ولا يقرأ Users التطبيق. Slack اختياري وفشله لا يمنع البريد.
+
+## Exports
+
+```bash
+php artisan facebook-automation:analytics:export --page=123456 --days=30 --format=pdf
+php artisan facebook-automation:analytics:export --page=123456 --days=30 --format=excel
+php artisan facebook-automation:analytics:export --page=123456 --days=30 --format=posts-excel
+```
+
+يمكن تعطيل exports من config، وعندها يرفض command العملية ويختفي action من Filament.
+
+## Filament 5
+
+Plugin الحزمة يكتشف Resources وPages وWidgets. Resource الخاص بـ Analytics يستخدم `Filament\Schemas\Schema` و`Filament\Actions`. مسار Analytics Dashboard هو `/facebook-analytics` داخل panel ولا يستبدل root dashboard.
+
+## الأوامر
+
+| الأمر | الوظيفة |
+|---|---|
+| `facebook-automation:doctor --facebook` | فحص الإعدادات واختبار Meta اختياريًا |
+| `facebook-automation:prepare` | تجهيز المنشورات |
+| `facebook-automation:publish-due` | Queue للمنشورات المستحقة |
+| `facebook-automation:analytics:sync` | مزامنة Analytics |
+| `facebook-automation:analytics:export` | تصدير التقارير |
+| `facebook-automation:check-alerts` | فحص التنبيهات |
+
+## CI والتحقق
+
+Workflow لا يعمل على كل push. يعمل عند فتح/تحديث Pull Request أو يدويًا، حتى لا يهدر GitHub Actions أثناء مرحلة التدقيق.
+
+المصفوفة النهائية:
+
+- PHP 8.3 + Laravel 12
+- PHP 8.3 + Laravel 13
+- PHP 8.4 + Laravel 12
+- PHP 8.4 + Laravel 13
+
+وتشغل Composer validation وPHP lint وpackage guards وPint وPHPUnit.
+
+## الأمان
+
+- Analytics token مشفر في DB.
+- Webhook HMAC يتحقق قبل معالجة JSON.
+- الأخطاء المخزنة وlogs الخاصة بالحزمة تمر عبر redactor للأسرار.
+- raw analytics data تنظف قبل التخزين.
+- `.env` والـ archive artifacts ممنوعة من release.
+
+راجع `SECURITY.md`.
+
+## حدود Beta
+
+- توفر Meta metrics يتغير حسب permissions وPage/API capabilities؛ بعض المقاييس الاختيارية قد تكون غير متاحة.
+- automated tests تستخدم HTTP fakes ولا تعمل live requests إلى Meta أو OpenAI.
+- لا يوجد ضمان رياضي exactly-once لكل حالات انهيار العملية مع APIs الخارجية.
+
+## النشر
+
+راجع `PUBLISHING.md`. لا تنشئ tag `v0.2.0-beta.1` قبل نجاح CI والتحقق النهائي.

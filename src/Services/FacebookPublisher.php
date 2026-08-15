@@ -5,6 +5,7 @@ namespace Fenixthelord\FacebookAutomation\Services;
 use Fenixthelord\FacebookAutomation\Data\MediaAsset;
 use Fenixthelord\FacebookAutomation\Data\ProductData;
 use Fenixthelord\FacebookAutomation\Models\FacebookPost;
+use Fenixthelord\FacebookAutomation\Support\SecretRedactor;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -65,8 +66,8 @@ class FacebookPublisher
         return [
             'facebook_post_id' => $postId,
             'permalink_url' => (string) ($details['permalink_url'] ?? ''),
-            'response' => $payload,
-            'details' => $details,
+            'response' => SecretRedactor::value($payload),
+            'details' => SecretRedactor::value($details),
             'photo_ids' => $photoIds,
             'reused' => false,
         ];
@@ -107,7 +108,7 @@ class FacebookPublisher
                 'id' => (string) $existing['id'],
                 'message' => $message,
                 'reused' => true,
-                'response' => $existing,
+                'response' => SecretRedactor::value($existing),
             ];
         }
 
@@ -127,7 +128,7 @@ class FacebookPublisher
             'id' => $id,
             'message' => $message,
             'reused' => false,
-            'response' => $response->json() ?? [],
+            'response' => SecretRedactor::value($response->json() ?? []),
         ];
     }
 
@@ -151,17 +152,17 @@ class FacebookPublisher
                 if ($photoId !== '') {
                     $photoIds[] = $photoId;
                 }
-            } catch (Throwable $e) {
-                $response = $e instanceof RequestException ? $e->response : null;
+            } catch (Throwable $exception) {
+                $response = $exception instanceof RequestException ? $exception->response : null;
 
                 Log::warning('FACEBOOK_AUTOMATION_IMAGE_UPLOAD_FAILED', [
                     'facebook_automation_post_id' => $post->id,
                     'subject_type' => $post->subject_type,
                     'subject_id' => $post->subject_id,
-                    'image' => $image->toArray(),
+                    'image' => SecretRedactor::value($image->toArray()),
                     'http_status' => $response?->status(),
-                    'facebook_response' => $response?->body(),
-                    'error' => $e->getMessage(),
+                    'facebook_error' => SecretRedactor::value($response?->json()),
+                    'error' => SecretRedactor::exception($exception),
                 ]);
             }
         }

@@ -1,6 +1,12 @@
 /vendor/
 /.idea/
 /.vscode/
+/.env
 .phpunit.result.cache
+.phpunit.cache/
 composer.lock
 .DS_Store
+*.zip
+*.tar
+*.tgz
+*.tar.gz

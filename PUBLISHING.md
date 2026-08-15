@@ -1,59 +1,42 @@
-# Publishing to GitHub and Packagist
+# Publishing v0.2.0-beta.1
 
-## 1. Create the repository
+Repository: `fenixthelord/laravel-facebook-automation`
 
-Create a public repository named:
+## Release gate
 
-```text
-laravel-facebook-automation
-```
+Do not tag until the release-candidate branch has completed the CI matrix successfully and `BUILD_REPORT.md` reflects the final result.
 
-Recommended URL:
-
-```text
-https://github.com/fenixthelord/laravel-facebook-automation
-```
-
-## 2. Push this package
-
-Extract the ZIP, open a terminal inside the extracted directory, then run:
-
-```bash
-git init
-git branch -M main
-git remote add origin https://github.com/fenixthelord/laravel-facebook-automation.git
-git add .
-git commit -m "Initial public beta"
-git push -u origin main
-```
-
-## 3. Validate before tagging
+Required checks:
 
 ```bash
 composer validate --strict
-composer install
-composer check
+composer install --prefer-dist --no-interaction
+vendor/bin/pint --test
+vendor/bin/phpunit
 ```
 
-Do not commit `.env`, Meta tokens, OpenAI keys, screenshots containing secrets, or a `vendor` directory.
+The GitHub Actions matrix validates PHP 8.3/8.4 with Laravel 12/13.
 
-## 4. Create the first release tag
+## Security gate
 
-The package is a beta. Use:
+Before tagging:
+
+- confirm no `.env`, token, app secret, OpenAI key, Slack webhook, or archive artifact is tracked;
+- rotate any credential that was ever exposed in a screenshot, log, issue, or commit;
+- keep webhook signature validation enabled unless the host application provides an equivalent trusted boundary.
+
+## Tag
+
+After the release gate is green:
 
 ```bash
-git tag -a v0.1.0-beta.1 -m "First public beta"
-git push origin v0.1.0-beta.1
+git tag -a v0.2.0-beta.1 -m "v0.2.0-beta.1"
+git push origin v0.2.0-beta.1
 ```
 
-Do not put a `version` field in `composer.json`; Packagist reads versions from Git tags.
+Do not add a `version` field to `composer.json`; Packagist derives versions from Git tags.
 
-## 5. Submit to Packagist
-
-1. Sign in to Packagist with GitHub.
-2. Open **Submit**.
-3. Paste the public GitHub repository URL.
-4. Submit the package.
+## Packagist
 
 Package name:
 
@@ -61,32 +44,8 @@ Package name:
 fenixthelord/laravel-facebook-automation
 ```
 
-Users can then install it with:
+Install the beta with:
 
 ```bash
-composer require fenixthelord/laravel-facebook-automation:^0.1@beta
-```
-
-## 6. Automatic Packagist updates
-
-When Packagist is connected to GitHub, it can configure the push hook automatically. A manual GitHub webhook can also use:
-
-```text
-Payload URL: https://packagist.org/api/github?username=YOUR_PACKAGIST_USERNAME
-Content type: application/json
-Event: push
-Secret: your Packagist API token
-```
-
-## 7. Future releases
-
-Use semantic versioning:
-
-```text
-v0.1.1-beta.1  bug-fix beta
-v0.2.0-beta.1  new backward-compatible beta features
-v1.0.0         stable public API
-v1.0.1         stable bug fix
-v1.1.0         stable backward-compatible features
-v2.0.0         breaking changes
+composer require fenixthelord/laravel-facebook-automation:^0.2@beta
 ```

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Fenixthelord\FacebookAutomation\Services;
 
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -9,19 +11,20 @@ use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Facades\Excel;
+use RuntimeException;
 
 class AnalyticsExportService
 {
     public function exportPdf(FacebookAnalyticsPage $page, int $days = 30): string
     {
-        $aggregator = app(AnalyticsAggregator::class);
-        $stats = $aggregator->getDashboardStats($page, $days);
+        $this->ensureEnabled();
+        $days = $this->normalizeDays($days);
+        $stats = app(AnalyticsAggregator::class)->getDashboardStats($page, $days);
 
         $insights = $page->insights()
-            ->where('date', '>=', now()->subDays($days))
+            ->where('date', '>=', now()->subDays($days)->format('Y-m-d'))
             ->orderBy('date')
             ->get();
-
         $posts = $page->posts()
             ->where('published_at', '>=', now()->subDays($days))
             ->orderByDesc('published_at')
@@ -37,34 +40,27 @@ class AnalyticsExportService
             'companyName' => config('app.name', 'Laravel Facebook Automation'),
         ]);
 
-        $disk = (string) config('facebook-automation.analytics.exports.disk', 'local');
-        $pathPrefix = (string) config('facebook-automation.analytics.exports.path', 'exports/facebook-automation');
-        $filename = "facebook-analytics-{$page->page_id}-" . now()->format('Y-m-d-His') . '.pdf';
-        $path = "{$pathPrefix}/{$filename}";
-
-        Storage::disk($disk)->put($path, $pdf->output());
-
-        return Storage::disk($disk)->url($path);
+        return $this->store('facebook-analytics', $page, 'pdf', $pdf->output());
     }
 
     public function exportExcel(FacebookAnalyticsPage $page, int $days = 30): string
     {
-        $disk = (string) config('facebook-automation.analytics.exports.disk', 'local');
-        $pathPrefix = (string) config('facebook-automation.analytics.exports.path', 'exports/facebook-automation');
-        $filename = "facebook-analytics-{$page->page_id}-" . now()->format('Y-m-d-His') . '.xlsx';
-        $path = "{$pathPrefix}/{$filename}";
+        $this->ensureEnabled();
+        $days = $this->normalizeDays($days);
+        $disk = $this->disk();
+        $path = $this->path('facebook-analytics', $page, 'xlsx');
 
         Excel::store(
             new class($page, $days) implements FromCollection, WithHeadings, WithMapping {
                 public function __construct(
                     protected FacebookAnalyticsPage $page,
-                    protected int $days
+                    protected int $days,
                 ) {}
 
                 public function collection()
                 {
                     return $this->page->insights()
-                        ->where('date', '>=', now()->subDays($this->days))
+                        ->where('date', '>=', now()->subDays($this->days)->format('Y-m-d'))
                         ->orderBy('date')
                         ->get();
                 }
@@ -75,22 +71,26 @@ class AnalyticsExportService
                         'Date',
                         'New Followers',
                         'Posts Published',
-                        'Total Reach (Unique)',
-                        'Total Impressions',
-                        'Total Engagement',
+                        'Media Viewers (Unique)',
+                        'Media Views',
+                        'Legacy Reach',
+                        'Legacy Impressions',
+                        'Meta Engagement',
                         'Messages Received',
                         'Messages Replied',
-                        'Response Rate %',
-                        'Avg Response Time (min)',
+                        'Messaging Response Rate %',
+                        'Avg Messaging Response Time (min)',
                     ];
                 }
 
                 public function map($row): array
                 {
                     return [
-                        $row->date->format('Y-m-d'),
+                        $row->date?->format('Y-m-d'),
                         $row->new_followers,
                         $row->posts_published,
+                        $row->total_media_viewers,
+                        $row->total_media_views,
                         $row->total_reach,
                         $row->total_impressions,
                         $row->total_engagement,
@@ -102,7 +102,7 @@ class AnalyticsExportService
                 }
             },
             $path,
-            $disk
+            $disk,
         );
 
         return Storage::disk($disk)->url($path);
@@ -110,16 +110,16 @@ class AnalyticsExportService
 
     public function exportPostsExcel(FacebookAnalyticsPage $page, int $days = 30): string
     {
-        $disk = (string) config('facebook-automation.analytics.exports.disk', 'local');
-        $pathPrefix = (string) config('facebook-automation.analytics.exports.path', 'exports/facebook-automation');
-        $filename = "facebook-posts-{$page->page_id}-" . now()->format('Y-m-d-His') . '.xlsx';
-        $path = "{$pathPrefix}/{$filename}";
+        $this->ensureEnabled();
+        $days = $this->normalizeDays($days);
+        $disk = $this->disk();
+        $path = $this->path('facebook-posts', $page, 'xlsx');
 
         Excel::store(
             new class($page, $days) implements FromCollection, WithHeadings, WithMapping {
                 public function __construct(
                     protected FacebookAnalyticsPage $page,
-                    protected int $days
+                    protected int $days,
                 ) {}
 
                 public function collection()
@@ -136,12 +136,17 @@ class AnalyticsExportService
                         'Post ID',
                         'Content',
                         'Published At',
-                        'Reach',
-                        'Impressions',
+                        'Media Viewers (Unique)',
+                        'Media Views',
+                        'Legacy Reach',
+                        'Legacy Impressions',
+                        'Reactions',
                         'Likes',
                         'Comments',
                         'Shares',
                         'Clicks',
+                        'Calculated Engagements',
+                        'Meta Engagements',
                         'Engagement Rate %',
                     ];
                 }
@@ -152,19 +157,66 @@ class AnalyticsExportService
                         $row->post_id,
                         $row->content,
                         $row->published_at?->format('Y-m-d H:i'),
+                        $row->media_viewers_count,
+                        $row->media_views_count,
                         $row->reach_count,
                         $row->impressions_count,
+                        $row->totalReactions(),
                         $row->likes_count,
                         $row->comments_count,
                         $row->shares_count,
                         $row->clicks_count,
+                        $row->calculatedEngagements(),
+                        $row->meta_engagements_count,
                         $row->engagementRate(),
                     ];
                 }
             },
             $path,
-            $disk
+            $disk,
         );
+
+        return Storage::disk($disk)->url($path);
+    }
+
+    private function ensureEnabled(): void
+    {
+        if (! config('facebook-automation.analytics.exports.enabled', true)) {
+            throw new RuntimeException('Facebook analytics exports are disabled.');
+        }
+    }
+
+    private function normalizeDays(int $days): int
+    {
+        return max(1, min(365, $days));
+    }
+
+    private function disk(): string
+    {
+        return (string) config('facebook-automation.analytics.exports.disk', 'local');
+    }
+
+    private function path(string $prefix, FacebookAnalyticsPage $page, string $extension): string
+    {
+        $pathPrefix = trim((string) config(
+            'facebook-automation.analytics.exports.path',
+            'exports/facebook-automation',
+        ), '/');
+        $filename = "{$prefix}-{$page->page_id}-".now()->format('Y-m-d-His').".{$extension}";
+
+        return $pathPrefix !== '' ? "{$pathPrefix}/{$filename}" : $filename;
+    }
+
+    private function store(
+        string $prefix,
+        FacebookAnalyticsPage $page,
+        string $extension,
+        string $contents,
+    ): string
+    {
+        $disk = $this->disk();
+        $path = $this->path($prefix, $page, $extension);
+        Storage::disk($disk)->put($path, $contents);
 
         return Storage::disk($disk)->url($path);
     }

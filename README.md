@@ -1,332 +1,206 @@
 # Laravel Facebook Automation
 
-<p align="center">
-  <img src="https://img.shields.io/badge/PHP-8.3+-777BB4?style=flat&logo=php" alt="PHP 8.3+">
-  <img src="https://img.shields.io/badge/Laravel-12|13-FF2D20?style=flat&logo=laravel" alt="Laravel 12|13">
-  <img src="https://img.shields.io/badge/Filament-5-4F46E5?style=flat" alt="Filament 5">
-  <img src="https://img.shields.io/badge/Meta_Graph_API-v25.0-0668E1?style=flat&logo=facebook" alt="Meta Graph API">
-  <img src="https://img.shields.io/badge/OpenAI-Responses_API-412991?style=flat&logo=openai" alt="OpenAI">
-  <img src="https://img.shields.io/badge/version-0.2.0--beta-blue" alt="Version">
-</p>
+Target version: `v0.2.0-beta.1`
 
-[العربية](README.ar.md)
+Laravel package for Facebook Page product automation with Filament 5, queues, signed webhooks, optional OpenAI copy generation, analytics synchronization, alerts, and PDF/Excel exports.
 
-A production-ready Laravel + Filament 5 package for **Facebook Page automation** with a built-in **Analytics & Reporting Suite**.
+This is a beta release. Validate it against a non-critical Page before enabling automatic publishing.
 
-It prepares product posts, generates safe marketing copy with OpenAI, publishes to Facebook, handles webhooks, sends private Messenger replies, and now — **tracks performance, compares pages, exports reports, and alerts you when engagement drops**.
+[Arabic documentation](README.ar.md)
 
-> **Status:** Public beta. Use a review workflow and a test Page before enabling full automatic publishing.
+## Requirements
 
----
+- PHP `^8.3`
+- Laravel `^12.0|^13.0`
+- Filament `^5.0`
+- A Meta app and the Facebook Page permissions required by the features you enable
+- A queue worker for queued publishing and reply jobs
+- Laravel Scheduler when package scheduling is enabled
 
-## ✨ What's New in v0.2
-
-| Feature | Description |
-|---------|-------------|
-| 📊 **Analytics Dashboard** | Real-time Filament dashboard with Reach, Engagement, Response Rate, and Follower Growth widgets. |
-| 📄 **PDF & Excel Export** | One-click export of insights and top-performing posts. |
-| ⚖️ **Page Comparison (A vs B)** | Compare two Facebook Pages side-by-side across 6 key metrics. |
-| 🚨 **Engagement Alerts** | Automatic alerts via Email, Slack, and Filament notifications when engagement rate or reach drops below your threshold. |
-| 📸 **Instagram Insights** *(coming in v0.3)* | Sync Instagram Business Account metrics alongside Facebook. |
-
----
-
-## 🚀 Features
-
-### Core Automation
-- **Automatic product selection** with repeat protection (configurable cooldown).
-- **Scheduled preparation** before publish time (default: 30 min).
-- **Review mode** or fully **automatic mode**.
-- **OpenAI Responses API** for marketing copy generation.
-- **Deterministic template fallback** when OpenAI is disabled or fails.
-- **Content safety policy**: prices, URLs, and discounts are removed from public captions and sent only in private replies.
-- **Product URL** placed in the first Page comment automatically.
-- **Signed Meta webhook verification** (`X-Hub-Signature-256`).
-- **Private Messenger replies** triggered by any customer comment.
-- **Optional public comment replies** with wildcard rules.
-- **Idempotent queue jobs** and duplicate-post protection.
-
-### Analytics Suite
-- **Multi-page support** — track and compare multiple Facebook Pages.
-- **Daily insights sync** — reach, engagement, messages, response rate, follower growth.
-- **Top-performing posts** table with engagement rate calculation.
-- **30-day trend charts** (Reach vs Engagement).
-- **Response time analytics** with target alerts.
-- **Scheduled sync** via Laravel Scheduler (every 6 hours).
-
-### Reporting & Alerts
-- **PDF Report** — branded, printable report with stats, daily breakdown, and top posts.
-- **Excel Export** — insights sheet + posts sheet.
-- **Page Comparison** — select Page A vs Page B, choose period (7/30/90 days), see winner per metric.
-- **Smart Alerts** — configurable thresholds for engagement rate and reach drop. Notifies via:
-  - Filament database notifications
-  - Email
-  - Slack webhook
-
-### Filament Panel
-- **Product Posts** — review, edit, and approve scheduled posts.
-- **Auto Replies** — manage reply rules and triggers.
-- **Reply Log** — audit all sent replies.
-- **Settings** — feature switches, timezone, scheduling times.
-- **Analytics Dashboard** — visual overview of all metrics.
-- **Analytics Pages** — manage connected Facebook Pages for syncing.
-
----
-
-## 📋 Requirements
-
-- PHP 8.3+
-- Laravel 12 or 13
-- Filament 5
-- Database-backed queue for production
-- A Meta app connected to a Facebook Page
-- For exports: `maatwebsite/excel` and `barryvdh/laravel-dompdf`
-
----
-
-## 📦 Installation
+## Installation
 
 ```bash
 composer require fenixthelord/laravel-facebook-automation:^0.2@beta
-```
-
-Run the installer:
-
-```bash
 php artisan facebook-automation:install --migrate
 ```
 
-For a non-standard product schema, publish the custom provider starter:
+For a non-standard product schema:
 
 ```bash
 php artisan facebook-automation:install --migrate --provider
 ```
 
-The package service provider is discovered automatically by Laravel.
+## Core configuration
 
----
-
-## ⚙️ Environment Variables
-
-Add these to `.env`:
+`config/facebook-automation.php` is the source of truth. Environment variables are read only from that config file.
 
 ```env
-# Core
 FACEBOOK_AUTOMATION_ENABLED=true
-
 FACEBOOK_APP_ID=
 FACEBOOK_APP_SECRET=
 FACEBOOK_PAGE_ID=
 FACEBOOK_PAGE_ACCESS_TOKEN=
 FACEBOOK_VERIFY_TOKEN=
 FACEBOOK_GRAPH_VERSION=v25.0
-
-FACEBOOK_AUTOMATION_MODE=review
-FACEBOOK_AUTOMATION_TIMEZONE=Asia/Damascus
-FACEBOOK_AUTOMATION_TIMES=09:00,12:00,15:00,18:00,21:00
-FACEBOOK_AUTOMATION_PREPARE_MINUTES=30
-FACEBOOK_AUTOMATION_GRACE_MINUTES=15
-FACEBOOK_AUTOMATION_REPEAT_DAYS=30
-FACEBOOK_AUTOMATION_MAX_IMAGES=4
-FACEBOOK_AUTOMATION_QUEUE=facebook
+FACEBOOK_AUTOMATION_REGISTER_SCHEDULE=true
+FACEBOOK_AUTOMATION_TIMEZONE=UTC
+FACEBOOK_AUTOMATION_FILAMENT=true
 FACEBOOK_AUTOMATION_FILAMENT_PANELS=admin
-
-# OpenAI
-OPENAI_API_KEY=
-OPENAI_MODEL=gpt-5-mini
-
-# Analytics Alerts (optional)
-FACEBOOK_AUTOMATION_ALERT_EMAIL=admin@yourstore.com
-FACEBOOK_AUTOMATION_SLACK_WEBHOOK=https://hooks.slack.com/services/...
 ```
 
-Clear cache:
+Do not commit Meta tokens, app secrets, OpenAI keys, or Slack webhook URLs.
 
-```bash
-php artisan optimize:clear
-php artisan queue:restart
+## Product integration
+
+The default product model is configurable:
+
+```env
+FACEBOOK_AUTOMATION_PRODUCT_MODEL=App\Models\Product
 ```
 
----
+For a different schema, configure `facebook-automation.products` or provide an implementation of `Contracts\ProductProvider`.
 
-## 📊 Analytics Setup
+The package does not assume an application `User` model.
 
-### 1. Add a Facebook Page for Analytics
+## Webhook
 
-Go to **Filament → Facebook Automation → Analytics Pages → Create**.
-
-| Field | Description |
-|-------|-------------|
-| `page_id` | Your Facebook Page numeric ID |
-| `name` | Display name |
-| `access_token` | Page Access Token from Meta Developer |
-| `is_active` | Enable/disable syncing |
-
-### 2. Sync Data
-
-```bash
-# Sync all active pages
-php artisan facebook-automation:analytics:sync
-
-# Sync specific page
-php artisan facebook-automation:analytics:sync --page=123456789
-```
-
-### 3. Schedule Automatic Sync
-
-In `app/Console/Kernel.php`:
-
-```php
-$schedule->command('facebook-automation:analytics:sync')->everySixHours();
-$schedule->command('facebook-automation:analytics:check-alerts')->dailyAt('09:00');
-```
-
-### 4. Export Reports
-
-```bash
-# PDF report
-php artisan facebook-automation:analytics:export --page=123456 --days=30 --format=pdf
-
-# Excel insights
-php artisan facebook-automation:analytics:export --page=123456 --days=30 --format=excel
-
-# Excel posts list
-php artisan facebook-automation:analytics:export --page=123456 --days=30 --format=posts-excel
-```
-
-You can also export directly from the Filament **Analytics Pages** table using the action buttons.
-
----
-
-## 🔐 Meta Permissions
-
-The exact permissions depend on your Meta app use case and review state. The package normally requires:
-
-```text
-pages_show_list
-pages_read_engagement
-pages_manage_metadata
-pages_manage_posts
-pages_manage_engagement
-pages_messaging
-```
-
-For **Analytics insights**, you also need:
-
-```text
-read_insights
-```
-
-Never commit or publish Meta tokens.
-
----
-
-## 🌐 Webhook
-
-The package registers:
+Default route:
 
 ```text
 GET|POST /facebook-automation/webhook
 ```
 
-Default callback URL:
+GET performs Meta verification using `FACEBOOK_VERIFY_TOKEN`.
 
-```text
-https://your-domain.test/facebook-automation/webhook
+POST validates `X-Hub-Signature-256` by default with SHA-256 HMAC over the raw request body and `FACEBOOK_APP_SECRET`.
+
+```env
+FACEBOOK_VALIDATE_WEBHOOK_SIGNATURE=true
+FACEBOOK_WEBHOOK_IDEMPOTENCY_TTL=86400
 ```
 
-Use the same value from `FACEBOOK_VERIFY_TOKEN` when configuring the Meta webhook.
+Invalid or missing signatures are rejected before payload processing. Malformed JSON is rejected. Duplicate comment events use an atomic cache key and the queued comment job is unique as an additional duplicate-processing guard.
 
-Subscribe the Page webhook to the `feed` field so comment events reach the package.
+## Queue reliability
 
-Signature validation uses `X-Hub-Signature-256` and `FACEBOOK_APP_SECRET`. It is enabled by default.
-
----
-
-## ⚡ Queue Worker
-
-Production:
+Example worker:
 
 ```bash
-php artisan queue:work \
-  --queue=facebook,default \
-  --sleep=2 \
-  --tries=3 \
-  --timeout=180
+php artisan queue:work --queue=facebook,default --sleep=2 --tries=3 --timeout=180
 ```
 
-Supervisor example:
+Publishing, preparation, link-comment, and comment-processing jobs define bounded retries, backoff, timeouts, and uniqueness windows. Persisted external IDs are checked before repeating remote side effects where possible.
 
-```ini
-[program:facebook-automation]
-process_name=%(program_name)s_%(process_num)02d
-command=php /var/www/app/artisan queue:work --queue=facebook,default --sleep=2 --tries=3 --timeout=180
-user=www-data
-numprocs=1
-autostart=true
-autorestart=true
-stopasgroup=true
-killasgroup=true
-redirect_stderr=true
-stdout_logfile=/var/www/app/storage/logs/facebook-automation-worker.log
-stopwaitsecs=3600
+A remote API cannot provide a strict exactly-once guarantee if a process dies after the remote write succeeds but before the local transaction stores the returned ID.
+
+## Scheduler
+
+When `FACEBOOK_AUTOMATION_REGISTER_SCHEDULE=true`, the package registers:
+
+- `facebook-automation:prepare` every minute;
+- `facebook-automation:publish-due` every minute;
+- `facebook-automation:analytics:sync` using `FACEBOOK_AUTOMATION_ANALYTICS_SCHEDULE`;
+- `facebook-automation:check-alerts` using `FACEBOOK_AUTOMATION_ALERTS_SCHEDULE` when alerts are enabled.
+
+```env
+FACEBOOK_AUTOMATION_ANALYTICS_SCHEDULE=0 2 * * *
+FACEBOOK_AUTOMATION_ALERTS_SCHEDULE=0 9 * * *
 ```
 
----
+All package schedules use `FACEBOOK_AUTOMATION_TIMEZONE`.
 
-## 📅 Scheduler
+## Analytics setup
 
-The package registers these Laravel scheduled commands automatically:
+Create an Analytics Page in Filament with its Page ID, display name, Page Access Token, and active flag. The token uses Laravel's encrypted Eloquent cast before it is stored.
 
-```text
-facebook-automation:prepare
-facebook-automation:publish-due
+Manual sync:
+
+```bash
+php artisan facebook-automation:analytics:sync
+php artisan facebook-automation:analytics:sync --page=123456789
 ```
 
-Both run every minute when:
+A Page failure is reported as a failure; it is not converted into an empty successful dataset. The sync command continues with other configured Pages and exits with failure if any Page failed.
+
+## Analytics metric semantics
+
+The beta keeps current and legacy exposure metrics separate:
+
+| Field | Meaning |
+|---|---|
+| Media Viewers | Current unique audience metric (`page_total_media_view_unique` / `post_total_media_view_unique`) when available. |
+| Media Views | Current view-count metric (`page_media_view` / `post_media_view`) when available. |
+| Legacy Reach | Historical unique reach only. It is never populated from Media Views or legacy Impressions. |
+| Legacy Impressions | Historical impression count only. |
+| Calculated Engagement | Reactions + comments + shares + clicks. |
+| Post Engagement Rate | `Calculated Engagement / unique post audience * 100`; Media Viewers are preferred and legacy Reach is only a fallback. |
+| Meta Engagement | Meta's reported engagement metric, stored separately from the package calculation. |
+| New Followers | `page_daily_follows_unique` when available. |
+| Messaging Response Rate | Messaging-only metric. It is never used as post engagement. |
+
+Missing metrics remain nullable rather than being silently rewritten to zero. A successful value of zero is still stored as zero.
+
+`Audience Volume` in dashboard/report rollups is explicitly the sum of synchronized daily unique audience values. It is not presented as a de-duplicated unique audience across the whole multi-day period.
+
+## Graph API behavior
+
+All Facebook Graph requests use the single version key:
 
 ```php
-'facebook-automation.schedule.register' => true
+config('facebook-automation.graph.version')
 ```
 
-Example with a publish time of `10:00` and `prepare_minutes=30`:
+Analytics GET behavior includes:
 
-```text
-09:30  product selected and post generated
-09:30  post appears in Filament for optional review
-10:00  latest saved version is published automatically
-10:00  Page adds the product-link comment
-```
+- configurable current Page/Post metric lists;
+- per-metric Page Insight requests so one unsupported metric does not erase unrelated data;
+- bounded transient retries for connection errors, HTTP 429, and selected 5xx statuses;
+- no retry for authentication/permission failures;
+- bounded `Retry-After` handling;
+- bounded pagination and cycle detection;
+- pagination restricted to exact HTTPS `graph.facebook.com` URLs;
+- malformed JSON detection;
+- exceptions instead of silent empty results for real API failures;
+- credential redaction in package-owned logs and persisted error messages.
 
----
-
-## 🎛️ Filament Panel
-
-The package automatically registers itself in the configured panel IDs:
+## Analytics alerts
 
 ```env
-FACEBOOK_AUTOMATION_FILAMENT_PANELS=admin
+FACEBOOK_AUTOMATION_ALERTS_ENABLED=true
+FACEBOOK_AUTOMATION_ALERTS_SCHEDULE=0 9 * * *
+FACEBOOK_AUTOMATION_ENGAGEMENT_THRESHOLD=2.0
+FACEBOOK_AUTOMATION_REACH_DROP_THRESHOLD=30
+FACEBOOK_AUTOMATION_ALERT_EMAIL=
+FACEBOOK_AUTOMATION_SLACK_WEBHOOK=
 ```
 
-Navigation structure:
+Engagement alerts use synchronized posts from the previous seven completed days and the same calculated engagement formula used by the dashboard.
 
-```text
-Facebook Automation
-├── 📊 Analytics Dashboard
-├── 🌐 Analytics Pages
-├── 📝 Product Posts
-├── 💬 Auto Replies
-├── 📜 Reply Log
-└── ⚙️ Settings
-```
+Audience-drop alerts compare daily unique audience for those seven completed days with the immediately preceding seven completed days. The windows do not overlap.
 
-To register manually instead, disable automatic registration:
+Email uses Laravel on-demand notifications. The package does not enumerate `App\Models\User`. Slack is optional and a Slack delivery failure does not block the email channel.
+
+## Exports
 
 ```env
-FACEBOOK_AUTOMATION_FILAMENT=false
+FACEBOOK_AUTOMATION_EXPORTS_ENABLED=true
+FACEBOOK_AUTOMATION_EXPORTS_DISK=local
+FACEBOOK_AUTOMATION_EXPORTS_PATH=exports/facebook-automation
 ```
 
-Then add it to a panel provider:
+```bash
+php artisan facebook-automation:analytics:export --page=123456 --days=30 --format=pdf
+php artisan facebook-automation:analytics:export --page=123456 --days=30 --format=excel
+php artisan facebook-automation:analytics:export --page=123456 --days=30 --format=posts-excel
+```
+
+When exports are disabled, the command refuses the operation and the Filament export action is hidden.
+
+## Filament 5
+
+The package plugin discovers Resources, Pages, and Widgets. Analytics uses Filament 5 `Schema` and `Filament\Actions` APIs. The Analytics dashboard route is `/facebook-analytics` inside the configured panel rather than overriding the panel root dashboard route.
+
+Manual plugin registration:
 
 ```php
 use Fenixthelord\FacebookAutomation\FacebookAutomationPlugin;
@@ -337,101 +211,52 @@ public function panel(\Filament\Panel $panel): \Filament\Panel
 }
 ```
 
----
+## Commands
 
-## 📦 Product Integration
+| Command | Purpose |
+|---|---|
+| `facebook-automation:doctor --facebook` | Installation and optional live Meta credential check |
+| `facebook-automation:prepare` | Prepare scheduled product posts |
+| `facebook-automation:publish-due` | Queue due prepared posts |
+| `facebook-automation:analytics:sync` | Sync active Analytics Pages |
+| `facebook-automation:analytics:export` | Export analytics |
+| `facebook-automation:check-alerts` | Evaluate analytics alerts |
 
-See [README.ar.md](README.ar.md) or the original docs for detailed product integration (Option A: Config-only, Option B: Custom Provider).
+## Validation
 
----
+The release workflow is intentionally not triggered on every branch push. It runs for pull requests or by manual dispatch so audit work does not waste GitHub Actions minutes.
 
-## 🔔 Alert Configuration
+The PR matrix covers:
 
-Alerts are configured in `config/facebook-automation.php`:
+- PHP 8.3 + Laravel 12
+- PHP 8.3 + Laravel 13
+- PHP 8.4 + Laravel 12
+- PHP 8.4 + Laravel 13
 
-```php
-'analytics' => [
-    'alerts' => [
-        'enabled' => true,
-        'engagement_rate_threshold' => 2.0,   // Alert if < 2%
-        'reach_drop_threshold' => 30,          // Alert if drop > 30%
-        'notify_email' => env('FACEBOOK_AUTOMATION_ALERT_EMAIL'),
-        'notify_slack_webhook' => env('FACEBOOK_AUTOMATION_SLACK_WEBHOOK'),
-    ],
-],
-```
+Each matrix job validates Composer metadata, installs dependencies, lints PHP, runs package architecture guards, runs Pint, and runs PHPUnit.
 
-When triggered, alerts are sent via:
-- **Filament Database Notification** — appears in the admin panel bell icon.
-- **Email** — branded HTML email with alert details.
-- **Slack** — instant message to your configured webhook.
+See `BUILD_REPORT.md` for the exact release-candidate validation status.
 
----
+## Security
 
-## 🛠️ Commands Reference
+- Analytics Page tokens are encrypted at rest.
+- Webhook HMAC is verified over the raw body before JSON processing.
+- Package-owned error persistence and logging redact configured Meta/OpenAI/Slack secrets and common inline token forms.
+- Analytics raw payloads are sanitized before persistence.
+- Archive artifacts and `.env` files are ignored and release guards reject committed archives.
 
-| Command | Description |
-|---------|-------------|
-| `facebook-automation:doctor --facebook` | Check installation health |
-| `facebook-automation:prepare` | Prepare due scheduled posts |
-| `facebook-automation:prepare --force --product=123` | Prepare specific product |
-| `facebook-automation:publish-due` | Publish posts whose time has arrived |
-| `facebook-automation:analytics:sync` | Sync analytics data from Facebook API |
-| `facebook-automation:analytics:sync --page=123` | Sync specific page |
-| `facebook-automation:analytics:export --page=123 --format=pdf` | Export PDF report |
-| `facebook-automation:analytics:export --page=123 --format=excel` | Export Excel insights |
-| `facebook-automation:analytics:check-alerts` | Check and send engagement alerts |
+See `SECURITY.md`.
 
----
+## Beta limitations
 
-## 📊 Dashboard Widgets
+- Meta metric availability varies by Page permissions and API capability; unsupported optional metrics may be absent.
+- Live Meta/OpenAI calls are not made by the automated test suite; integration tests use Laravel HTTP fakes.
+- External write APIs cannot be made mathematically exactly-once across every process-crash boundary.
 
-| Widget | Description |
-|--------|-------------|
-| **Page Selector** | Dropdown to choose which Page to analyze |
-| **Posts Overview** | 6 stat cards: Posts, Reach, Engagement Rate, Likes, Response Rate, Followers Growth |
-| **Engagement Chart** | 30-day line chart: Reach vs Engagement |
-| **Top Products** | Table of highest-performing posts with engagement rate |
-| **Response Rate** | Messages received, replied, and average response time |
-| **Recent Activity** | Last 5 posts with quick stats |
-| **Page Comparison** | Side-by-side comparison of two Pages (7/30/90 days) |
+## Publishing
 
----
+See `PUBLISHING.md`. Do not create `v0.2.0-beta.1` until the release candidate CI is green and the final audit report is updated.
 
-## 🧪 Testing
+## License
 
-```bash
-composer install
-composer check
-```
-
-The test suite uses Orchestra Testbench.
-
----
-
-## 🚀 Publishing This Package
-
-See [PUBLISHING.md](PUBLISHING.md) for complete GitHub, version tag, Packagist, and webhook instructions.
-
-Beta tag:
-
-```bash
-git tag -a v0.2.0-beta.1 -m "Analytics Suite Release"
-git push origin v0.2.0-beta.1
-```
-
----
-
-## 🔒 Security
-
-- Keep all secrets in `.env`.
-- Never print tokens in logs.
-- Rotate any token exposed in a screenshot or commit.
-- Keep webhook signature validation enabled.
-- Give the Meta token only the permissions required by enabled features.
-
----
-
-## 📄 Licence
-
-MIT. See [LICENSE](LICENSE).
+MIT. See `LICENSE`.

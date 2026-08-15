@@ -13,6 +13,8 @@ return [
         'page_access_token' => env('FACEBOOK_PAGE_ACCESS_TOKEN'),
         'verify_token' => env('FACEBOOK_VERIFY_TOKEN'),
         'timeout' => (int) env('FACEBOOK_HTTP_TIMEOUT', 45),
+        'retry_attempts' => (int) env('FACEBOOK_HTTP_RETRY_ATTEMPTS', 3),
+        'retry_delay_ms' => (int) env('FACEBOOK_HTTP_RETRY_DELAY_MS', 250),
     ],
 
     'features' => [
@@ -34,7 +36,7 @@ return [
 
     'schedule' => [
         'register' => env('FACEBOOK_AUTOMATION_REGISTER_SCHEDULE', true),
-        'mode' => env('FACEBOOK_AUTOMATION_MODE', 'review'), // review|automatic
+        'mode' => env('FACEBOOK_AUTOMATION_MODE', 'review'),
         'timezone' => env('FACEBOOK_AUTOMATION_TIMEZONE', env('APP_TIMEZONE', 'UTC')),
         'times' => array_values(array_filter(array_map(
             'trim',
@@ -73,16 +75,6 @@ return [
         'max_output_tokens' => (int) env('OPENAI_MAX_OUTPUT_TOKENS', 1600),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Product integration
-    |--------------------------------------------------------------------------
-    |
-    | The default provider works with a conventional Eloquent Product model.
-    | Publish this config and change the mapping below. For unusual schemas,
-    | provide your own class implementing Contracts\ProductProvider.
-    |
-    */
     'products' => [
         'provider' => DefaultProductProvider::class,
         'model' => env('FACEBOOK_AUTOMATION_PRODUCT_MODEL', 'App\\Models\\Product'),
@@ -152,14 +144,33 @@ return [
         'prefix' => env('FACEBOOK_AUTOMATION_ROUTE_PREFIX', 'facebook-automation'),
         'middleware' => [],
     ],
-    
+
+    'webhook' => [
+        'idempotency_ttl_seconds' => (int) env('FACEBOOK_WEBHOOK_IDEMPOTENCY_TTL', 86400),
+    ],
+
     'analytics' => [
         'enabled' => env('FACEBOOK_AUTOMATION_ANALYTICS_ENABLED', true),
 
         'sync' => [
             'posts_limit' => (int) env('FACEBOOK_AUTOMATION_ANALYTICS_POSTS_LIMIT', 50),
             'insights_days' => (int) env('FACEBOOK_AUTOMATION_ANALYTICS_INSIGHTS_DAYS', 30),
+            'max_pages' => (int) env('FACEBOOK_AUTOMATION_ANALYTICS_MAX_PAGES', 20),
             'schedule' => env('FACEBOOK_AUTOMATION_ANALYTICS_SCHEDULE', '0 2 * * *'),
+            'page_metrics' => array_values(array_filter(array_map(
+                'trim',
+                explode(',', env(
+                    'FACEBOOK_AUTOMATION_ANALYTICS_PAGE_METRICS',
+                    'page_daily_follows_unique,page_total_media_view_unique,page_media_view,page_post_engagements,page_messages_received,page_messages_replied,page_response_rate,page_response_time'
+                ))
+            ))),
+            'post_metrics' => array_values(array_filter(array_map(
+                'trim',
+                explode(',', env(
+                    'FACEBOOK_AUTOMATION_ANALYTICS_POST_METRICS',
+                    'post_total_media_view_unique,post_media_view,post_engagements,post_clicks'
+                ))
+            ))),
         ],
 
         'exports' => [
@@ -170,6 +181,7 @@ return [
 
         'alerts' => [
             'enabled' => env('FACEBOOK_AUTOMATION_ALERTS_ENABLED', true),
+            'schedule' => env('FACEBOOK_AUTOMATION_ALERTS_SCHEDULE', '0 9 * * *'),
             'engagement_rate_threshold' => (float) env('FACEBOOK_AUTOMATION_ENGAGEMENT_THRESHOLD', 2.0),
             'reach_drop_threshold' => (float) env('FACEBOOK_AUTOMATION_REACH_DROP_THRESHOLD', 30.0),
             'notify_email' => env('FACEBOOK_AUTOMATION_ALERT_EMAIL'),

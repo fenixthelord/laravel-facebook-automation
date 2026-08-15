@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Fenixthelord\FacebookAutomation\Commands;
 
 use Fenixthelord\FacebookAutomation\Services\FacebookAutomationManager;
+use Fenixthelord\FacebookAutomation\Support\SecretRedactor;
 use Illuminate\Console\Command;
 use Throwable;
 
@@ -34,9 +37,9 @@ class PrepareCommand extends Command
             $this->info("Facebook automation post #{$post->id} was queued for preparation.");
 
             return self::SUCCESS;
-        } catch (Throwable $e) {
-            $this->error($e->getMessage());
-            report($e);
+        } catch (Throwable $exception) {
+            $this->error(SecretRedactor::exception($exception));
+            report($exception);
 
             return self::FAILURE;
         }
